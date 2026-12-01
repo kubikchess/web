@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 
+import type { GameFinished, GameStateMessage } from '../game/protocol';
 import {
   type GameStarted,
   INCREMENT_CHOICES,
   initialLobby,
+  leaveFinishedGame,
   type LobbyState,
   type Offer,
   type ParticipantStateMessage,
+  pendingLeave,
   reduceLobby,
+  type RematchClosed,
+  rematchStatus,
+  type RematchStatus,
   visibleOffers,
 } from './protocol';
 
@@ -126,5 +132,150 @@ describe('game start', () => {
     let lobby = reduceLobby(initialLobby, started);
     lobby = reduceLobby(lobby, { type: 'draw_offered', game_id: 'game-1', version: 1, color: 'black' });
     expect(lobby.game?.drawOffers).toEqual(['black']);
+  });
+});
+
+describe('rematch (GS-14...GS-19)', () => {
+  const finished: GameFinished = {
+    type: 'game_finished',
+    game_id: 'game-1',
+    version: 1,
+    result: { winner: 'white', reason: 'resignation' },
+    clocks: { white: 1, black: 1, running: null },
+  };
+
+  const snapshot = (gameId: string, result: GameStateMessage['result']): GameStateMessage => ({
+    type: 'game_state',
+    game_id: gameId,
+    version: 9,
+    color: 'white',
+    white: { kind: 'guest', id: 'g', display_name: 'Guest-0001' },
+    black: { kind: 'guest', id: 'g2', display_name: 'Guest-0002' },
+    mode: 'blitz',
+    increment: 5,
+    fen: 'start',
+    turn: 'white',
+    dice: null,
+    allowed_moves: [],
+    moves_left: 0,
+    last_move: null,
+    draw_offers: [],
+    clocks: { white: 1, black: 1, running: null },
+    result,
+    record: [],
+  });
+
+  const at = (version: number, status: RematchStatus | null, gameId = 'game-1'): ParticipantStateMessage => ({
+    ...state(version, 'idle'),
+    rematch: status ? { game_id: gameId, status } : null,
+  });
+
+  const closed = (reason: RematchClosed['reason'], own_request: boolean): RematchClosed => ({
+    type: 'rematch_closed',
+    game_id: 'game-1',
+    reason,
+    own_request,
+  });
+
+  /** The page of the finished game, `status` as the server sent it. */
+  const onResultPage = (status: RematchStatus = 'available'): LobbyState => {
+    let lobby = reduceLobby(initialLobby, state(1, 'in_game'));
+    lobby = reduceLobby(lobby, started);
+    lobby = reduceLobby(lobby, finished);
+    return reduceLobby(lobby, at(2, status));
+  };
+
+  it('gives the status of the game on the page only', () => {
+    expect(rematchStatus(onResultPage('received'))).toBe('received');
+    expect(rematchStatus(reduceLobby(onResultPage(), at(3, 'available', 'game-0')))).toBeNull();
+    expect(rematchStatus(initialLobby)).toBeNull();
+  });
+
+  it('closes the page when the rematch is over (L-127...L-129, L-132)', () => {
+    expect(reduceLobby(onResultPage('requested'), at(3, null)).game).toBeNull();
+  });
+
+  it('keeps the page when the result came before the state, or from a server without rematches', () => {
+    let lobby = reduceLobby(initialLobby, started);
+    lobby = reduceLobby(lobby, finished);
+    for (const message of [at(2, null), state(2, 'idle')]) {
+      const next = reduceLobby(lobby, message);
+      expect(next.game?.result).toEqual(finished.result);
+      expect(rematchStatus(next)).toBeNull();
+    }
+  });
+
+  it('keeps the old page until the new game starts', () => {
+    const lobby = reduceLobby(onResultPage('requested'), {
+      ...state(3, 'in_game'),
+      game_id: 'game-2',
+      rematch: null,
+    });
+    expect(lobby.game?.gameId).toBe('game-1');
+    expect(reduceLobby(lobby, { ...started, game_id: 'game-2' }).game?.gameId).toBe('game-2');
+  });
+
+  it('L-133: shows the finished game after a reload', () => {
+    let lobby = reduceLobby(initialLobby, at(5, 'received'));
+    lobby = reduceLobby(lobby, snapshot('game-1', finished.result));
+    expect(lobby.game?.result).toEqual(finished.result);
+    expect(rematchStatus(lobby)).toBe('received');
+  });
+
+  it('never replaces a running game with a finished one', () => {
+    let lobby = reduceLobby(initialLobby, { ...state(6, 'in_game'), game_id: 'game-2', rematch: null });
+    lobby = reduceLobby(lobby, { ...started, game_id: 'game-2' });
+    lobby = reduceLobby(lobby, snapshot('game-1', finished.result));
+    expect(lobby.game?.gameId).toBe('game-2');
+  });
+
+  it('shows the latest finished game instead of one whose end was missed', () => {
+    let lobby = reduceLobby(initialLobby, state(1, 'in_game'));
+    lobby = reduceLobby(lobby, started);
+    lobby = reduceLobby(lobby, at(8, 'available', 'game-2'));
+    lobby = reduceLobby(lobby, snapshot('game-2', finished.result));
+    expect(lobby.game?.gameId).toBe('game-2');
+    expect(rematchStatus(lobby)).toBe('available');
+  });
+
+  it('L-134: a game left offline stays left and the server is told later', () => {
+    let lobby = leaveFinishedGame(onResultPage());
+    expect(lobby.game).toBeNull();
+    expect(pendingLeave(lobby)).toBe('game-1');
+
+    // Connected again: the server still has the participant at the finished game.
+    lobby = reduceLobby(lobby, at(2, 'available'));
+    lobby = reduceLobby(lobby, snapshot('game-1', finished.result));
+    expect(lobby.game).toBeNull();
+    expect(pendingLeave(lobby)).toBe('game-1');
+
+    lobby = reduceLobby(lobby, at(3, null));
+    expect(pendingLeave(lobby)).toBeNull();
+  });
+
+  it('tells the server even if the game was left before its state came', () => {
+    let lobby = reduceLobby(initialLobby, started);
+    lobby = leaveFinishedGame(reduceLobby(lobby, finished));
+    expect(pendingLeave(lobby)).toBeNull();
+    expect(pendingLeave(reduceLobby(lobby, at(2, 'available')))).toBe('game-1');
+  });
+
+  it('explains why the player is back in the lobby, unless it was their own choice', () => {
+    const notice = (message: RematchClosed) => reduceLobby(onResultPage(), message).rematchNotice;
+    expect(notice(closed('declined', true))).toBe('declined');
+    expect(notice(closed('declined', false))).toBeNull();
+    expect(notice(closed('withdrawn', false))).toBe('withdrawn');
+    expect(notice(closed('withdrawn', true))).toBeNull();
+    expect(notice(closed('expired', true))).toBe('expired');
+    expect(notice(closed('expired', false))).toBe('expired');
+  });
+
+  it('keeps the explanation in the lobby until the next activity or game', () => {
+    let lobby = reduceLobby(onResultPage('requested'), closed('expired', true));
+    lobby = reduceLobby(lobby, at(3, null));
+    expect(lobby.game).toBeNull();
+    expect(lobby.rematchNotice).toBe('expired');
+    expect(reduceLobby(lobby, state(4, 'queued')).rematchNotice).toBeNull();
+    expect(reduceLobby(lobby, { ...started, game_id: 'game-2' }).rematchNotice).toBeNull();
   });
 });

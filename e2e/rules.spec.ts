@@ -22,7 +22,7 @@ test('L-077: the rules page opens without a session from the header', async ({ p
   await expect(rules.getByRole('heading', { level: 1 })).toHaveText('Правила KubikChess');
   await expect(rules.getByRole('heading', { level: 2 })).toHaveText(SECTIONS);
   // Profile numbers are filled in (L-079 keeps them equal to the server profile).
-  await expect(rules).toContainText('30 ходов подряд');
+  await expect(rules).toContainText('48 ходов подряд');
   await expect(rules).toContainText('Блиц — 3 минуты');
   await expect(rules).not.toContainText('{{');
   // No old product name: L-076 checks the texts (ru.json) without naming it here.
@@ -75,7 +75,7 @@ test('L-080: the short rules are open left of the board on a wide screen and lin
     await expect(items.nth(index)).toHaveAttribute('data-rule', id);
     await expect(items.nth(index)).toBeVisible();
   }
-  await expect(summary).toContainText('30 ходов подряд без взятий');
+  await expect(summary).toContainText('48 ходов подряд без взятий');
   // A column to the left of the board (1280 px wide screen); the board stays large.
   const summaryBox = await summary.boundingBox();
   const boardBox = await page.getByTestId('board').boundingBox();

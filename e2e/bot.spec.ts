@@ -99,3 +99,20 @@ test('L-049: the computer form offers the increments of quick play', async ({ br
   expect(quick.map(([value]) => value)).toEqual(['', '5', '10', '15', '20', '25', '30']); // PAR-06
   expect(await options('#bot-increment')).toEqual(quick);
 });
+
+test('L-135: a rematch with the computer starts at once with swapped colors', async ({ browser }) => {
+  const { page, seen } = await guestPage(browser);
+  await startBotGame(page, 'white');
+  await page.getByTestId('resign').click();
+  await expect(page.getByTestId('rematch')).toHaveCount(0);
+  await page.getByTestId('resign-confirm').click();
+  await expect(page.getByTestId('rematch')).toHaveText('Реванш');
+
+  await page.getByTestId('rematch').click();
+
+  await expect(page.getByTestId('game-started')).toContainText('чёрными');
+  await expect(page.getByTestId('opponent-name')).toHaveText('Компьютер');
+  await expect(page.getByTestId('resign')).toBeEnabled(); // not the confirmation of the last game
+  await waitForBotMove(page, seen);
+  await expect(page.getByTestId('game-error')).toHaveCount(0);
+});

@@ -87,6 +87,7 @@ export default defineConfig({
         DICECHESS_LOGIN_LIMIT_PER_IP: '1000',
         DICECHESS_GUEST_LIMIT_PER_IP: '1000',
         DICECHESS_EMAIL_LIMIT_PER_IP: '1000',
+        DICECHESS_LOBBY_REMATCH_LIFETIME: '15', // seconds; L-129 waits for it (rematch.spec.ts)
       },
       url: `http://127.0.0.1:${API_PORT}/health`,
       reuseExistingServer: false,

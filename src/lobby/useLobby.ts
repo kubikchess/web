@@ -7,7 +7,9 @@ import {
   type Command,
   type ErrorReply,
   initialLobby,
+  leaveFinishedGame,
   type LobbyState,
+  pendingLeave,
   reduceLobby,
   type ServerMessage,
 } from './protocol';
@@ -15,6 +17,7 @@ import {
 export const CLOSE_SESSION_ENDED = 4401;
 const RECONNECT_MIN_MS = 1000;
 const RECONNECT_MAX_MS = 10000;
+const LEAVE_RETRY_MS = 5000; // a refused rematch_leave (rate limit) is sent again
 
 export class LobbyError extends Error {
   readonly code: string;
@@ -39,14 +42,23 @@ interface Pending {
 type Action =
   | { type: 'message'; message: ServerMessage; at: number }
   | { type: 'reset' }
-  | { type: 'game_gone' };
+  | { type: 'game_gone' }
+  | { type: 'game_left' };
 
 function reducer(state: LobbyState, action: Action): LobbyState {
   switch (action.type) {
     case 'reset': // a new connection sends a fresh snapshot; the own state is kept by version
-      return { ...initialLobby, me: state.me, game: state.game };
-    case 'game_gone': // left after its end, or dropped on the server
+      return {
+        ...initialLobby,
+        me: state.me,
+        game: state.game,
+        leftGameId: state.leftGameId,
+        rematchNotice: state.rematchNotice,
+      };
+    case 'game_gone': // dropped on the server
       return { ...state, game: null };
+    case 'game_left':
+      return leaveFinishedGame(state);
     case 'message':
       return reduceLobby(state, action.message, action.at);
   }
@@ -62,7 +74,7 @@ export interface Lobby {
   connected: boolean;
   /** Resolves on ack, rejects with LobbyError on an error reply or a lost connection. */
   send: (command: Command) => Promise<void>;
-  /** Back to the lobby from a finished game. */
+  /** Back to the lobby from a finished game; also declines or withdraws a rematch request. */
   leaveGame: () => void;
 }
 
@@ -200,7 +212,20 @@ export function useLobby(
     });
   }, [syncGame, connected, send]);
 
-  const leaveGame = useCallback(() => dispatch({ type: 'game_gone' }), []);
+  // Tell the server about a left game: now, after a reconnection or once its state comes.
+  // Repeating the command is safe; it stops when the server has no such rematch any more.
+  const leaving = pendingLeave(state);
+  useEffect(() => {
+    if (!leaving || !connected) return;
+    const leave = () => {
+      send({ type: 'rematch_leave', game_id: leaving }).catch(() => undefined);
+    };
+    leave();
+    const timer = window.setInterval(leave, LEAVE_RETRY_MS);
+    return () => window.clearInterval(timer);
+  }, [leaving, connected, send]);
+
+  const leaveGame = useCallback(() => dispatch({ type: 'game_left' }), []);
 
   return { state, connected, send, leaveGame };
 }

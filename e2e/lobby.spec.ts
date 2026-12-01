@@ -95,3 +95,25 @@ test('L-025: a cancelled game disappears from the list', async ({ browser }) => 
   await expect(row).toHaveCount(0);
   await expect(alice.page.getByTestId('create-game')).toBeEnabled();
 });
+
+test('SEC-02: a command over the message limit shows an error and unlocks the buttons', async ({ browser }) => {
+  // A player: the limit is per player, while all guests share one by IP.
+  const { page } = await player(browser);
+  // A second connection of the same player uses up the limit. A string: no DOM types here.
+  await page.evaluate(`new Promise((resolve, reject) => {
+    const ws = new WebSocket('ws://' + location.host + '/ws');
+    let replies = 0;
+    ws.onerror = () => reject(new Error('no connection'));
+    ws.onopen = () => { for (let i = 0; i < 20; i += 1) ws.send('{"type": "queue_leave"}'); };
+    ws.onmessage = (event) => {
+      const type = JSON.parse(event.data).type;
+      if (type === 'ack' || type === 'error') replies += 1;
+      if (replies === 20) { ws.close(); resolve(null); }
+    };
+  })`);
+
+  await page.getByTestId('bot-game').click(); // no queue: nobody else is matched
+
+  await expect(page.getByTestId('lobby-error')).toContainText('Слишком много действий');
+  await expect(page.getByTestId('bot-game')).toBeEnabled();
+});

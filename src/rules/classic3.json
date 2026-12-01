@@ -1,6 +1,6 @@
 {
   "diceCount": 3,
-  "noCaptureDrawMoves": 30,
+  "noCaptureDrawMoves": 48,
   "skippedRoundsDraw": 3,
   "blitzSeconds": 180,
   "rapidSeconds": 300,

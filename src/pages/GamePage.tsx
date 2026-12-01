@@ -20,8 +20,9 @@ import {
   isOwnRound,
   type OnlineGame,
 } from '../game/protocol';
+import { rematchLabel, rematchOffer } from '../game/rematch';
 import { useBoardHints } from '../game/useMoveHints';
-import type { Command } from '../lobby/protocol';
+import type { Command, RematchStatus } from '../lobby/protocol';
 import { boardFen, lastMoveKeys, type Promotion, promotionChoices, toDests, toUci } from '../moves';
 import { opponentName } from '../names';
 import { PromotionDialog } from '../PromotionDialog';
@@ -73,14 +74,76 @@ function statusText(game: OnlineGame, t: ReturnType<typeof useTranslation>['t'])
   return t('game.opponentMove');
 }
 
+interface FinishedActionsProps {
+  game: OnlineGame;
+  rematch: RematchStatus | null;
+  disabled: boolean; // for commands; leaving works without a connection too
+  onRequest: () => void;
+  onLeave: () => void;
+}
+
+/** After the end: another game with the same opponent, or back to the lobby (GS-14...GS-18). */
+function FinishedActions({ game, rematch, disabled, onRequest, onLeave }: FinishedActionsProps) {
+  const { t } = useTranslation();
+  if (rematch === 'received') {
+    return (
+      <div className="draw-offer" role="status" data-testid="rematch-offer">
+        <span>{t(`rematch.offer.${rematchOffer(game)}`)}</span>
+        <button type="button" data-testid="rematch-accept" disabled={disabled} onClick={onRequest}>
+          {t('rematch.accept')}
+        </button>
+        <button type="button" className="secondary" data-testid="rematch-decline" onClick={onLeave}>
+          {t('rematch.decline')}
+        </button>
+      </div>
+    );
+  }
+  const button = rematch === 'available' || rematch === 'opponent_left';
+  return (
+    <>
+      {rematch === 'requested' && (
+        <p className="muted" role="status" data-testid="rematch-waiting">
+          {t('rematch.waiting')}
+        </p>
+      )}
+      {rematch === 'opponent_left' && (
+        <p className="muted" role="status" data-testid="opponent-left">
+          {t('rematch.opponentLeft')}
+        </p>
+      )}
+      <div className="actions" data-testid="game-result">
+        {button && (
+          <button
+            type="button"
+            data-testid="rematch"
+            disabled={disabled || rematch === 'opponent_left'}
+            onClick={onRequest}
+          >
+            {t(`rematch.button.${rematchLabel(game)}`)}
+          </button>
+        )}
+        <button
+          type="button"
+          className={button ? 'secondary' : undefined}
+          onClick={onLeave}
+          data-testid="leave-game"
+        >
+          {t('game.toLobby')}
+        </button>
+      </div>
+    </>
+  );
+}
+
 interface GamePageProps {
   game: OnlineGame;
+  rematch: RematchStatus | null;
   connected: boolean;
   send: (command: Command) => Promise<void>;
   leaveGame: () => void;
 }
 
-export function GamePage({ game, connected, send, leaveGame }: GamePageProps) {
+export function GamePage({ game, rematch, connected, send, leaveGame }: GamePageProps) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -199,11 +262,13 @@ export function GamePage({ game, connected, send, leaveGame }: GamePageProps) {
           <Clock game={game} color={game.color} name={t('game.you')} now={now} />
 
           {finished ? (
-            <div className="actions" data-testid="game-result">
-              <button type="button" onClick={leaveGame} data-testid="leave-game">
-                {t('game.toLobby')}
-              </button>
-            </div>
+            <FinishedActions
+              game={game}
+              rematch={rematch}
+              disabled={busy || !connected}
+              onRequest={() => run({ type: 'rematch_request', game_id: game.gameId })}
+              onLeave={leaveGame}
+            />
           ) : (
             <>
               {canAcceptDraw(game) && (

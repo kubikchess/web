@@ -14,6 +14,8 @@ const GAME_CODES = new Set([
   'illegal_move',
   'draw_already_offered',
   'no_draw_offer',
+  'rematch_unavailable',
+  'opponent_offline',
 ]);
 
 export function gameErrorText(error: unknown, t: TFunction): string {

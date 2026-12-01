@@ -16,6 +16,7 @@ import {
   type Mode,
   MODES,
   type Offer,
+  rematchStatus,
   visibleOffers,
 } from '../lobby/protocol';
 import { lobbyErrorText } from '../lobby/errors';
@@ -138,7 +139,18 @@ export function LobbyPage({ participant }: { participant: Participant }) {
       .finally(() => setBusy(false));
   };
 
-  if (state.game) return <GamePage game={state.game} connected={connected} send={send} leaveGame={leaveGame} />;
+  if (state.game) {
+    return (
+      <GamePage
+        key={state.game.gameId} // a rematch starts with a clean page
+        game={state.game}
+        rematch={rematchStatus(state)}
+        connected={connected}
+        send={send}
+        leaveGame={leaveGame}
+      />
+    );
+  }
   if (status === 'in_game') return <p className="muted">{t('lobby.gameInProgress')}</p>;
 
   const offers = visibleOffers(state.offers, filter);
@@ -148,6 +160,11 @@ export function LobbyPage({ participant }: { participant: Participant }) {
     <section className="page lobby">
       <h1>{t('home.greeting', { name: participant.display_name })}</h1>
       {!connected && <p className="muted">{t('lobby.connecting')}</p>}
+      {state.rematchNotice && (
+        <p role="status" data-testid="rematch-notice">
+          {t(`rematch.closed.${state.rematchNotice}`)}
+        </p>
+      )}
       {error && (
         <p className="error" role="alert" data-testid="lobby-error">
           {error}

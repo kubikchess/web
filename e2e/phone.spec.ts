@@ -111,4 +111,13 @@ test('L-052: a game on a phone fits the screen and takes a move by tap', { tag: 
   await tapMove(page, seen.allowed);
   await expect.poll(() => seen.ownMoves).toBe(1);
   await expect(page.getByTestId('game-error')).toHaveCount(0);
+
+  // The buttons after the game fit too (GS-14).
+  await page.getByTestId('resign').click();
+  await page.getByTestId('resign-confirm').click();
+  for (const id of ['rematch', 'leave-game']) {
+    await expect(page.getByTestId(id)).toBeVisible();
+    await inWidth(page, page.getByTestId(id));
+  }
+  expect(await fitsWidth(page)).toBe(true);
 });
