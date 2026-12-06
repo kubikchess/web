@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 
 import { Field, Form } from '../auth/forms';
 import { useAction } from '../auth/useAction';
+import { useScreenMetrics } from '../metrics/useScreenMetrics';
 
 interface Props {
   title: string;
@@ -16,6 +17,7 @@ interface Props {
 
 /** Asks for an e-mail and sends a letter: resend confirmation, password reset. */
 export function EmailRequestPage({ title, intro, submitLabel, doneText, send }: Props) {
+  useScreenMetrics('auth');
   const { t } = useTranslation();
   const { busy, error, run } = useAction();
   const [email, setEmail] = useState('');

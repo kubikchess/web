@@ -7,9 +7,11 @@ import { authApi } from '../authApi';
 import { useAuth } from '../auth/context';
 import { Field, Form } from '../auth/forms';
 import { useAction } from '../auth/useAction';
+import { useScreenMetrics } from '../metrics/useScreenMetrics';
 
 export function LoginPage() {
   const { t } = useTranslation();
+  useScreenMetrics('auth');
   const { participant, setParticipant } = useAuth();
   const navigate = useNavigate();
   const { busy, error, run } = useAction();

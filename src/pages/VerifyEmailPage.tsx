@@ -7,11 +7,13 @@ import { authApi } from '../authApi';
 import { useAuth } from '../auth/context';
 import { errorMessage } from '../errors';
 import { forgetHash, tokenFromHash } from '../token';
+import { useScreenMetrics } from '../metrics/useScreenMetrics';
 
 type Outcome = { state: 'pending' } | { state: 'done' } | { state: 'failed'; message: string };
 
 /** Opened from the confirmation letter: /verify-email#token=... (ADR 0008). */
 export function VerifyEmailPage() {
+  useScreenMetrics('auth');
   const { t } = useTranslation();
   const { refresh } = useAuth();
   const [token] = useState(() => tokenFromHash(window.location.hash));

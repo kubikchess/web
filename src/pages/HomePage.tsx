@@ -7,11 +7,13 @@ import { useAuth } from '../auth/context';
 import { useAction } from '../auth/useAction';
 import { LEGAL_PAGES } from '../legalApi';
 import { LobbyPage } from './LobbyPage';
+import { useScreenMetrics } from '../metrics/useScreenMetrics';
 
 export function HomePage() {
   const { t } = useTranslation();
   const { participant, loading, setParticipant } = useAuth();
   const { busy, error, run } = useAction();
+  useScreenMetrics(!loading && !participant ? 'auth' : null); // the lobby measures itself
 
   if (loading) return null;
 

@@ -5,9 +5,10 @@ import { release } from 'node:os';
 import { defineConfig, devices } from '@playwright/test';
 
 import { MAIL_DIR } from './e2e/mail';
+import { API_URL, METRICS_TOKEN } from './e2e/servers';
 
 // Separate ports so that E2E does not collide with a running dev server.
-const API_PORT = 8001;
+const API_PORT = Number(new URL(API_URL).port);
 const WEB_PORT = 5174;
 
 // WebKit: on macOS 14 (Darwin 23) Playwright pins an old WebKit build that cannot open pages.
@@ -87,7 +88,9 @@ export default defineConfig({
         DICECHESS_LOGIN_LIMIT_PER_IP: '1000',
         DICECHESS_GUEST_LIMIT_PER_IP: '1000',
         DICECHESS_EMAIL_LIMIT_PER_IP: '1000',
+        DICECHESS_WEB_METRICS_LIMIT_PER_IP: '1000', // every page sends its speed values
         DICECHESS_LOBBY_REMATCH_LIFETIME: '15', // seconds; L-129 waits for it (rematch.spec.ts)
+        DICECHESS_METRICS_TOKEN: METRICS_TOKEN, // metrics.spec.ts reads the server metrics
       },
       url: `http://127.0.0.1:${API_PORT}/health`,
       reuseExistingServer: false,

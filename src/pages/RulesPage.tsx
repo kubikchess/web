@@ -2,6 +2,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { rulesTextValues } from '../rules/profile';
+import { useScreenMetrics } from '../metrics/useScreenMetrics';
 
 /** Sections of the rules page in reading order; texts are rules.page.<section> in ru.json. */
 const SECTIONS = ['goal', 'round', 'moves', 'kingCapture', 'special', 'end', 'time', 'differences'] as const;
@@ -9,6 +10,7 @@ const SECTIONS = ['goal', 'round', 'moves', 'kingCapture', 'special', 'end', 'ti
 /** The full rules of KubikChess (rules-help, NFR-18); retells the game rule specs. */
 export function RulesPage() {
   const { t } = useTranslation();
+  useScreenMetrics('rules');
   const values = rulesTextValues();
   return (
     <article className="page legal rules" data-testid="rules-page">

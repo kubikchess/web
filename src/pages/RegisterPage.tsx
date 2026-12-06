@@ -10,6 +10,7 @@ import { useAction } from '../auth/useAction';
 import { errorMessage } from '../errors';
 import { ApiError } from '../http';
 import { CONSENT_IDS, type ConsentId, consentsBody, fetchLegal, LEGAL_PAGES } from '../legalApi';
+import { useScreenMetrics } from '../metrics/useScreenMetrics';
 
 const UNTICKED: Record<ConsentId, boolean> = { terms: false, personal_data: false };
 
@@ -59,6 +60,7 @@ function ConsentBox({
 
 export function RegisterPage() {
   const { t } = useTranslation();
+  useScreenMetrics('auth');
   const { participant } = useAuth();
   const { busy, error, run } = useAction();
   const [email, setEmail] = useState('');

@@ -3,6 +3,8 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
+import { pageMetrics } from '../metrics';
+
 import {
   type Command,
   type ErrorReply,
@@ -94,6 +96,7 @@ export function useLobby(
   const socket = useRef<WebSocket | null>(null);
   const pending = useRef(new Map<string, Pending>());
   const nextId = useRef(0);
+  const [commandTiming] = useState(() => pageMetrics().commandTiming()); // NFR-24
   const sessionEnded = useRef(onSessionEnded);
   const checkSession = useRef(sessionAlive);
 
@@ -109,6 +112,7 @@ export function useLobby(
     let timer: number | undefined;
 
     const failPending = () => {
+      commandTiming.dropped();
       for (const request of pending.current.values()) {
         request.reject(new LobbyError({ code: 'disconnected' }));
       }
@@ -136,6 +140,7 @@ export function useLobby(
           const id = message.request_id;
           const request = id ? pending.current.get(id) : undefined;
           if (id && request) {
+            commandTiming.answered(id);
             pending.current.delete(id);
             if (message.type === 'ack') request.resolve();
             else request.reject(new LobbyError(message));
@@ -183,7 +188,7 @@ export function useLobby(
       setConnected(false);
       failPending();
     };
-  }, [participantId]);
+  }, [participantId, commandTiming]);
 
   // A missed list update: reconnect for a new snapshot (docs/api.md, lobby_update).
   useEffect(() => {
@@ -199,9 +204,10 @@ export function useLobby(
     const request_id = String(nextId.current);
     return new Promise<void>((resolve, reject) => {
       pending.current.set(request_id, { resolve, reject });
+      commandTiming.sent(request_id, command.type);
       ws.send(JSON.stringify({ ...command, request_id }));
     });
-  }, []);
+  }, [commandTiming]);
 
   // A missed game version, or a game left without a seen end: ask for its state.
   const syncGame = state.game?.needsSync ? state.game.gameId : null;

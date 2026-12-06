@@ -8,9 +8,11 @@ import { useAuth } from '../auth/context';
 import { Field, Form } from '../auth/forms';
 import { useAction } from '../auth/useAction';
 import { forgetHash, tokenFromHash } from '../token';
+import { useScreenMetrics } from '../metrics/useScreenMetrics';
 
 /** Opened from the reset letter: /reset-password#token=... (ADR 0008). */
 export function ResetPasswordPage() {
+  useScreenMetrics('auth');
   const { t } = useTranslation();
   const { refresh } = useAuth();
   const { busy, error, run } = useAction();

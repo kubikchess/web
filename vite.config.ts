@@ -19,6 +19,7 @@ export default defineConfig({
       '/games': toApi,
       '/health': toApi,
       '/legal': toApi,
+      '/metrics/web': toApi,
       '/ws': { ...toApi, ws: true },
     },
   },

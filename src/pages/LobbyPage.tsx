@@ -23,6 +23,7 @@ import { lobbyErrorText } from '../lobby/errors';
 import { sessionStillValid } from '../lobby/session';
 import { useLobby } from '../lobby/useLobby';
 import { GamePage } from './GamePage';
+import { useScreenMetrics } from '../metrics/useScreenMetrics';
 
 function timeControlText(t: TFunction, mode: Mode, increment: number | null): string {
   const base = t(`lobby.mode.${mode}`);
@@ -130,6 +131,13 @@ export function LobbyPage({ participant }: { participant: Participant }) {
   const canCreate = participant.kind === 'user' && participant.email_verified;
   const me = state.me;
   const status = me?.status ?? 'idle';
+  // The game is a screen of its own: ready with its first dice (or its end). The lobby is
+  // ready with the participant state, and the list of games for those who see it.
+  const screen = state.game ? 'game' : 'lobby';
+  const ready = state.game
+    ? state.game.dice !== null || state.game.result !== null
+    : connected && me !== null && (!canCreate || state.listVersion !== null);
+  useScreenMetrics(screen, ready);
 
   const run = (command: Command) => {
     setBusy(true);

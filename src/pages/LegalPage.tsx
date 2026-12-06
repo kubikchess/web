@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { errorMessage } from '../errors';
 import { fetchLegal, type LegalDocument, type LegalDocumentId } from '../legalApi';
+import { useScreenMetrics } from '../metrics/useScreenMetrics';
 
 /** A legal document for everyone, without a session (SEC-12, L-058). */
 export function LegalPage({ document }: { document: LegalDocumentId }) {
@@ -24,6 +25,7 @@ export function LegalPage({ document }: { document: LegalDocumentId }) {
 
   const text = loaded?.document === document ? loaded.text : undefined;
   const error = loaded?.document === document ? loaded.error : undefined;
+  useScreenMetrics('legal', Boolean(text ?? error));
   if (error) {
     return (
       <p className="error" role="alert">

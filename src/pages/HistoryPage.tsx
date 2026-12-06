@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/context';
 import { fetchHistory, type HistoryEntry } from '../gamesApi';
 import { opponentName } from '../names';
+import { useScreenMetrics } from '../metrics/useScreenMetrics';
 
 function HistoryRow({ entry }: { entry: HistoryEntry }) {
   const { t } = useTranslation();
@@ -44,6 +45,7 @@ export function HistoryPage() {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState(false);
   const isUser = participant?.kind === 'user';
+  useScreenMetrics(loading ? null : 'history', !isUser || !busy);
 
   useEffect(() => {
     if (!isUser) return;
