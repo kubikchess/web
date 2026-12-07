@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import type { GameFinished, GameStateMessage } from '../game/protocol';
 import {
   type GameStarted,
-  INCREMENT_CHOICES,
   initialLobby,
   leaveFinishedGame,
   type LobbyState,
@@ -18,12 +17,13 @@ import {
   visibleOffers,
 } from './protocol';
 
-const offer = (id: string, mode: 'blitz' | 'rapid' = 'blitz'): Offer => ({
+const offer = (id: string, control = '3+3', extra: Partial<Offer> = {}): Offer => ({
   offer_id: id,
   creator: { kind: 'user', id: `u-${id}`, display_name: `P${id}` },
-  mode,
-  increment: 5,
+  control,
   color: 'random',
+  access: 'all',
+  ...extra,
   created_at: '2026-11-04T12:00:00Z',
   expires_at: '2026-11-04T12:10:00Z',
 });
@@ -33,7 +33,6 @@ const state = (version: number, status: ParticipantStateMessage['status']): Part
   version,
   participant: { kind: 'guest', id: 'g', display_name: 'Guest-0001', role: null, email_verified: false },
   status,
-  queue: null,
   offer: null,
   game_id: status === 'in_game' ? 'game-1' : null,
 });
@@ -44,8 +43,7 @@ const started: GameStarted = {
   version: 0,
   color: 'white',
   opponent: { kind: 'guest', id: 'g2', display_name: 'Guest-0002' },
-  mode: 'blitz',
-  increment: 5,
+  control: '3+3',
   clocks: { white: 180000, black: 180000 },
   fen: 'start',
 };
@@ -55,8 +53,8 @@ const withList = (version: number, offers: Offer[]): LobbyState =>
 
 describe('participant state', () => {
   it('keeps the newest version', () => {
-    const newer = reduceLobby(initialLobby, state(3, 'queued'));
-    expect(reduceLobby(newer, state(2, 'idle')).me?.status).toBe('queued');
+    const newer = reduceLobby(initialLobby, state(3, 'offer'));
+    expect(reduceLobby(newer, state(2, 'idle')).me?.status).toBe('offer');
     expect(reduceLobby(newer, state(4, 'idle')).me?.status).toBe('idle');
   });
 
@@ -106,16 +104,30 @@ describe('game list', () => {
     expect(lobby.needsResync).toBe(false);
   });
 
-  it('filters by mode (CG-08)', () => {
-    const offers = [offer('a', 'blitz'), offer('b', 'rapid')];
-    expect(visibleOffers(offers, 'all').length).toBe(2);
-    expect(visibleOffers(offers, 'rapid').map((o) => o.offer_id)).toEqual(['b']);
+  it('filters by the mode of the control (CG-08)', () => {
+    const offers = [offer('a', '3'), offer('b', '5+5'), offer('c', '10')];
+    expect(visibleOffers(offers, 'all').length).toBe(3);
+    expect(visibleOffers(offers, 'bullet').map((o) => o.offer_id)).toEqual(['a']);
+    expect(visibleOffers(offers, 'blitz').map((o) => o.offer_id)).toEqual(['b']);
+    expect(visibleOffers(offers, 'rapid').map((o) => o.offer_id)).toEqual(['c']);
   });
-});
 
-describe('form choices', () => {
-  it('offers the increments of PAR-06', () => {
-    expect(INCREMENT_CHOICES).toEqual([null, 5, 10, 15, 20, 25, 30]);
+  it('shows an offer from before the list under "all" only', () => {
+    const offers = [offer('old', '3+7')];
+    expect(visibleOffers(offers, 'all').map((o) => o.offer_id)).toEqual(['old']);
+    for (const mode of ['bullet', 'blitz', 'rapid'] as const) expect(visibleOffers(offers, mode)).toEqual([]);
+  });
+
+  it('L-162: finds games by a part of the nick in any case, with the mode filter', () => {
+    const groza = offer('g', '5+5', { creator: { kind: 'user', id: 'u-g', display_name: 'Groza2000' } });
+    const king = offer('k', '3', { creator: { kind: 'user', id: 'u-k', display_name: 'DiceKing' } });
+    const rook = offer('r', '3', { creator: { kind: 'guest', id: 'g-r', display_name: 'Ладья_77' } });
+    const all = [groza, king, rook];
+    expect(visibleOffers(all, 'all', 'gro').map((o) => o.offer_id)).toEqual(['g']);
+    expect(visibleOffers(all, 'all', '  KING ').map((o) => o.offer_id)).toEqual(['k']);
+    expect(visibleOffers(all, 'all', 'ЛАДЬЯ').map((o) => o.offer_id)).toEqual(['r']);
+    expect(visibleOffers(all, 'bullet', 'gro')).toEqual([]);
+    expect(visibleOffers(all, 'bullet', '').map((o) => o.offer_id)).toEqual(['k', 'r']);
   });
 });
 
@@ -151,8 +163,7 @@ describe('rematch (GS-14...GS-19)', () => {
     color: 'white',
     white: { kind: 'guest', id: 'g', display_name: 'Guest-0001' },
     black: { kind: 'guest', id: 'g2', display_name: 'Guest-0002' },
-    mode: 'blitz',
-    increment: 5,
+    control: '3+3',
     fen: 'start',
     turn: 'white',
     dice: null,
@@ -275,7 +286,7 @@ describe('rematch (GS-14...GS-19)', () => {
     lobby = reduceLobby(lobby, at(3, null));
     expect(lobby.game).toBeNull();
     expect(lobby.rematchNotice).toBe('expired');
-    expect(reduceLobby(lobby, state(4, 'queued')).rematchNotice).toBeNull();
+    expect(reduceLobby(lobby, state(4, 'offer')).rematchNotice).toBeNull();
     expect(reduceLobby(lobby, { ...started, game_id: 'game-2' }).rematchNotice).toBeNull();
   });
 });

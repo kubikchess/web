@@ -3,7 +3,7 @@
 // No rules here: the server sends the dice, allowed moves and clocks (ADR 0006).
 
 import type { ColorName, PieceName } from '../api';
-import type { GameStarted, Member, Mode } from '../lobby/protocol';
+import type { GameStarted, Member } from '../lobby/protocol';
 import type { BlockedMove } from './hints';
 import { addMove, addRound, markSkipped, type MoveNotation, type RoundRecord } from './record';
 
@@ -77,8 +77,7 @@ export interface GameStateMessage extends Event {
   color: ColorName;
   white: Member;
   black: Member;
-  mode: Mode;
-  increment: number | null;
+  control: string;
   fen: string;
   turn: ColorName;
   dice: OnlineDice | null;
@@ -124,8 +123,7 @@ export interface OnlineGame {
   version: number;
   color: ColorName; // own color
   opponent: Member;
-  mode: Mode;
-  increment: number | null;
+  control: string;
   fen: string;
   turn: ColorName;
   dice: OnlineDice | null;
@@ -153,8 +151,7 @@ export function fromStart(started: GameStarted, at: number): OnlineGame {
     version: started.version,
     color: started.color,
     opponent: started.opponent,
-    mode: started.mode,
-    increment: started.increment,
+    control: started.control,
     fen: started.fen,
     turn: turnOf(started.fen),
     dice: null,
@@ -179,8 +176,7 @@ function fromSnapshot(message: GameStateMessage, at: number): OnlineGame {
     version: message.version,
     color: message.color,
     opponent: message.color === 'white' ? message.black : message.white,
-    mode: message.mode,
-    increment: message.increment,
+    control: message.control,
     fen: message.fen,
     turn: message.turn,
     dice: message.dice,

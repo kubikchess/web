@@ -2,8 +2,16 @@
   "diceCount": 3,
   "noCaptureDrawMoves": 48,
   "skippedRoundsDraw": 3,
-  "blitzSeconds": 180,
-  "rapidSeconds": 300,
-  "incrementMinSeconds": 5,
-  "incrementMaxSeconds": 30
+  "timeControls": [
+    { "mode": "bullet", "control": "1+1" },
+    { "mode": "bullet", "control": "3" },
+    { "mode": "bullet", "control": "3+3" },
+    { "mode": "blitz", "control": "5" },
+    { "mode": "blitz", "control": "5+5" },
+    { "mode": "blitz", "control": "5+10" },
+    { "mode": "rapid", "control": "10" },
+    { "mode": "rapid", "control": "10+10" },
+    { "mode": "rapid", "control": "30" }
+  ],
+  "botTimeControls": ["3+3", "3+10", "5+5", "5+10"]
 }

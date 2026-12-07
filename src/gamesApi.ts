@@ -3,14 +3,12 @@
 
 import type { ColorName } from './api';
 import { ApiError, request } from './http';
-import type { Mode } from './lobby/protocol';
 
 export interface HistoryEntry {
   game_id: string;
   color: ColorName;
   opponent: { kind: 'user' | 'guest' | 'bot' | 'deleted'; display_name: string }; // deleted: ACC-14
-  mode: Mode;
-  increment: number | null;
+  control: string; // a game from before the list keeps its own, like "3+7" (L-154)
   outcome: 'win' | 'loss' | 'draw';
   reason: string;
   started_at: string;

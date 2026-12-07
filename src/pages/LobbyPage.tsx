@@ -1,148 +1,77 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Lobby: quick play and the computer for everyone, own games and the list for verified
-// players (roles.md, BOT-01).
+// Lobby, layout A (redesign-lobby): the list of games, quick play tiles and the computer for
+// everyone; the create screen (/create) for verified players. One connection serves both.
 
-import type { TFunction } from 'i18next';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 
 import { authApi, type Participant } from '../authApi';
 import { useAuth } from '../auth/context';
-import {
-  type Command,
-  CREATOR_COLORS,
-  type CreatorColor,
-  INCREMENT_CHOICES,
-  type Mode,
-  MODES,
-  type Offer,
-  rematchStatus,
-  visibleOffers,
-} from '../lobby/protocol';
+import { BotTiles } from '../lobby/BotTiles';
 import { lobbyErrorText } from '../lobby/errors';
+import { GameList } from '../lobby/GameList';
+import { type Command, rematchStatus } from '../lobby/protocol';
+import { QuickPlayTiles } from '../lobby/QuickPlayTiles';
 import { sessionStillValid } from '../lobby/session';
 import { useLobby } from '../lobby/useLobby';
-import { GamePage } from './GamePage';
+import { WaitingStatus } from '../lobby/WaitingStatus';
 import { useScreenMetrics } from '../metrics/useScreenMetrics';
+import { CREATE_PATH, CreateGamePage } from './CreateGamePage';
+import { GamePage } from './GamePage';
 
-function timeControlText(t: TFunction, mode: Mode, increment: number | null): string {
-  const base = t(`lobby.mode.${mode}`);
-  return increment === null ? `${base}, ${t('lobby.noIncrement')}` : `${base} + ${increment} ${t('lobby.seconds')}`;
-}
-
-function incrementValue(raw: string): number | null {
-  return raw === '' ? null : Number(raw);
-}
-
-interface TimeControlFieldsProps {
-  mode: Mode;
-  increment: number | null;
-  onMode: (mode: Mode) => void;
-  onIncrement: (increment: number | null) => void;
-  idPrefix: string;
-}
-
-function TimeControlFields({ mode, increment, onMode, onIncrement, idPrefix }: TimeControlFieldsProps) {
+/** Under the tiles: the create screen for verified players, an invitation for the others. */
+function CreateInvitation({ participant }: { participant: Participant }) {
   const { t } = useTranslation();
+  if (participant.kind === 'guest') {
+    return (
+      <p className="note center" data-testid="create-invite">
+        {t('lobby.guestCreate')} <Link to="/register">{t('lobby.guestRegister')}</Link>
+      </p>
+    );
+  }
+  if (!participant.email_verified) {
+    return (
+      <p className="note center" data-testid="create-invite">
+        {t('lobby.unverifiedCreate')} <Link to="/resend-verification">{t('lobby.unverifiedResend')}</Link>
+      </p>
+    );
+  }
   return (
-    <>
-      <label htmlFor={`${idPrefix}-mode`}>{t('lobby.modeLabel')}</label>
-      <select id={`${idPrefix}-mode`} value={mode} onChange={(e) => onMode(e.target.value as Mode)}>
-        {MODES.map((m) => (
-          <option key={m} value={m}>
-            {t(`lobby.mode.${m}`)}
-          </option>
-        ))}
-      </select>
-      <label htmlFor={`${idPrefix}-increment`}>{t('lobby.incrementLabel')}</label>
-      <select
-        id={`${idPrefix}-increment`}
-        value={increment ?? ''}
-        onChange={(e) => onIncrement(incrementValue(e.target.value))}
-      >
-        {INCREMENT_CHOICES.map((value) => (
-          <option key={value ?? 'none'} value={value ?? ''}>
-            {value === null ? t('lobby.noIncrement') : `${value} ${t('lobby.seconds')}`}
-          </option>
-        ))}
-      </select>
-    </>
-  );
-}
-
-interface ColorFieldProps {
-  color: CreatorColor;
-  onColor: (color: CreatorColor) => void;
-  id: string;
-}
-
-function ColorField({ color, onColor, id }: ColorFieldProps) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <label htmlFor={id}>{t('lobby.colorLabel')}</label>
-      <select id={id} value={color} onChange={(e) => onColor(e.target.value as CreatorColor)}>
-        {CREATOR_COLORS.map((c) => (
-          <option key={c} value={c}>
-            {t(`lobby.creatorColor.${c}`)}
-          </option>
-        ))}
-      </select>
-    </>
-  );
-}
-
-function OfferRow({ offer, onAccept, disabled }: { offer: Offer; onAccept: () => void; disabled: boolean }) {
-  const { t } = useTranslation();
-  const created = new Date(offer.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-  return (
-    <tr data-testid="offer-row">
-      <td>{offer.creator.display_name}</td>
-      <td>{timeControlText(t, offer.mode, offer.increment)}</td>
-      <td>{t(`lobby.creatorColor.${offer.color}`)}</td>
-      <td>{created}</td>
-      <td>
-        <button type="button" onClick={onAccept} disabled={disabled}>
-          {t('lobby.accept')}
-        </button>
-      </td>
-    </tr>
+    <Link className="button secondary center" to={CREATE_PATH} data-testid="create-link">
+      {t('lobby.createLink')}
+    </Link>
   );
 }
 
 export function LobbyPage({ participant }: { participant: Participant }) {
   const { t } = useTranslation();
   const { refresh } = useAuth();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
   const onSessionEnded = useCallback(() => void refresh(), [refresh]);
   const sessionAlive = useCallback(() => sessionStillValid(authApi.me, participant.id), [participant.id]);
   const { state, connected, send, leaveGame } = useLobby(participant.id, onSessionEnded, sessionAlive);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<Mode>('blitz');
-  const [increment, setIncrement] = useState<number | null>(null);
-  const [offerMode, setOfferMode] = useState<Mode>('blitz');
-  const [offerIncrement, setOfferIncrement] = useState<number | null>(null);
-  const [offerColor, setOfferColor] = useState<CreatorColor>('random');
-  const [filter, setFilter] = useState<Mode | 'all'>('all');
-  const [botMode, setBotMode] = useState<Mode>('blitz');
-  const [botIncrement, setBotIncrement] = useState<number | null>(null);
-  const [botColor, setBotColor] = useState<CreatorColor>('random');
 
   const canCreate = participant.kind === 'user' && participant.email_verified;
+  const creating = pathname === CREATE_PATH && !state.game;
   const me = state.me;
   const status = me?.status ?? 'idle';
   // The game is a screen of its own: ready with its first dice (or its end). The lobby is
-  // ready with the participant state, and the list of games for those who see it.
-  const screen = state.game ? 'game' : 'lobby';
+  // ready with the participant state and the list; the create screen at once.
+  const screen = state.game ? 'game' : creating ? 'create' : 'lobby';
   const ready = state.game
     ? state.game.dice !== null || state.game.result !== null
-    : connected && me !== null && (!canCreate || state.listVersion !== null);
+    : creating || (connected && me !== null && state.listVersion !== null);
   useScreenMetrics(screen, ready);
 
-  const run = (command: Command) => {
+  const run = (command: Command, after?: () => void) => {
     setBusy(true);
     setError(null);
     send(command)
+      .then(after)
       .catch((reason: unknown) => setError(lobbyErrorText(reason, t)))
       .finally(() => setBusy(false));
   };
@@ -160,159 +89,69 @@ export function LobbyPage({ participant }: { participant: Participant }) {
     );
   }
   if (status === 'in_game') return <p className="muted">{t('lobby.gameInProgress')}</p>;
+  if (creating && !canCreate) return <Navigate to="/" replace />; // L-165
+  const canAct = connected && !busy;
 
-  const offers = visibleOffers(state.offers, filter);
-  const idle = connected && status === 'idle' && !busy;
+  const errorLine = error && (
+    <p className="error" role="alert" data-testid="lobby-error">
+      {error}
+    </p>
+  );
+
+  if (creating) {
+    return (
+      <CreateGamePage
+        disabled={!canAct}
+        error={errorLine}
+        onCreate={(command) => run(command, () => void navigate('/'))}
+      />
+    );
+  }
 
   return (
-    <section className="page lobby">
-      <h1>{t('home.greeting', { name: participant.display_name })}</h1>
+    <section className="page lobby-page">
       {!connected && <p className="muted">{t('lobby.connecting')}</p>}
       {state.rematchNotice && (
         <p role="status" data-testid="rematch-notice">
           {t(`rematch.closed.${state.rematchNotice}`)}
         </p>
       )}
-      {error && (
-        <p className="error" role="alert" data-testid="lobby-error">
-          {error}
-        </p>
-      )}
-
-      <div className="lobby-block">
-        <h2>{t('lobby.quickTitle')}</h2>
-        {status === 'queued' && me?.queue ? (
-          <div className="actions" data-testid="waiting">
-            <span>{t('lobby.waiting', { kind: timeControlText(t, me.queue.mode, me.queue.increment) })}</span>
-            <button type="button" className="secondary" onClick={() => run({ type: 'queue_leave' })}>
-              {t('lobby.cancel')}
-            </button>
-          </div>
-        ) : (
-          <div className="form-row">
-            <TimeControlFields
-              mode={mode}
-              increment={increment}
-              onMode={setMode}
-              onIncrement={setIncrement}
-              idPrefix="quick"
-            />
-            <button
-              type="button"
-              data-testid="quick-play"
-              disabled={!idle}
-              onClick={() => run({ type: 'queue_join', mode, increment })}
-            >
-              {t('lobby.play')}
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div className="lobby-block">
-        <h2>{t('lobby.botTitle')}</h2>
-        <div className="form-row">
-          <TimeControlFields
-            mode={botMode}
-            increment={botIncrement}
-            onMode={setBotMode}
-            onIncrement={setBotIncrement}
-            idPrefix="bot"
+      {errorLine}
+      <div className="lobby">
+        <section className="lobby-panel lobby-list" aria-labelledby="list-title" data-testid="game-list">
+          <h2 id="list-title">{t('lobby.listTitle')}</h2>
+          <GameList
+            offers={state.offers}
+            disabled={!canAct}
+            onAccept={(offerId) => run({ type: 'game_accept', offer_id: offerId })}
           />
-          <ColorField color={botColor} onColor={setBotColor} id="bot-color" />
-          <button
-            type="button"
-            data-testid="bot-game"
-            disabled={!idle}
-            onClick={() =>
-              run({ type: 'bot_game_create', mode: botMode, increment: botIncrement, color: botColor })
-            }
-          >
-            {t('lobby.botPlay')}
-          </button>
-        </div>
-      </div>
+        </section>
 
-      {canCreate && (
-        <div className="lobby-block">
-          <h2>{t('lobby.createTitle')}</h2>
-          {status === 'offer' && me?.offer ? (
-            <div className="actions" data-testid="own-offer">
-              <span>
-                {t('lobby.ownOffer', { kind: timeControlText(t, me.offer.mode, me.offer.increment) })}
-              </span>
-              <button type="button" className="secondary" onClick={() => run({ type: 'game_cancel' })}>
-                {t('lobby.cancel')}
-              </button>
-            </div>
-          ) : (
-            <div className="form-row">
-              <TimeControlFields
-                mode={offerMode}
-                increment={offerIncrement}
-                onMode={setOfferMode}
-                onIncrement={setOfferIncrement}
-                idPrefix="offer"
-              />
-              <ColorField color={offerColor} onColor={setOfferColor} id="offer-color" />
-              <button
-                type="button"
-                data-testid="create-game"
-                disabled={!idle}
-                onClick={() =>
-                  run({ type: 'game_create', mode: offerMode, increment: offerIncrement, color: offerColor })
-                }
-              >
-                {t('lobby.create')}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {canCreate && (
-        <div className="lobby-block">
-          <h2>{t('lobby.listTitle')}</h2>
-          <div className="form-row">
-            <label htmlFor="list-filter">{t('lobby.filterLabel')}</label>
-            <select id="list-filter" value={filter} onChange={(e) => setFilter(e.target.value as Mode | 'all')}>
-              <option value="all">{t('lobby.filterAll')}</option>
-              {MODES.map((m) => (
-                <option key={m} value={m}>
-                  {t(`lobby.mode.${m}`)}
-                </option>
-              ))}
-            </select>
+        <section className="lobby-panel lobby-tiles" aria-labelledby="quick-title">
+          <div className="center">
+            <h1 id="quick-title">{t('lobby.quickTitle')}</h1>
+            <p className="note">{t('lobby.quickIntro')}</p>
           </div>
-          {offers.length === 0 ? (
-            <p className="muted" data-testid="no-offers">
-              {t('lobby.noOffers')}
-            </p>
-          ) : (
-            <table className="offers">
-              <thead>
-                <tr>
-                  <th>{t('lobby.colCreator')}</th>
-                  <th>{t('lobby.colKind')}</th>
-                  <th>{t('lobby.colColor')}</th>
-                  <th>{t('lobby.colCreated')}</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {offers.map((o) => (
-                  <OfferRow
-                    key={o.offer_id}
-                    offer={o}
-                    disabled={!idle}
-                    onAccept={() => run({ type: 'game_accept', offer_id: o.offer_id })}
-                  />
-                ))}
-              </tbody>
-            </table>
+          {status === 'offer' && me?.offer && (
+            <WaitingStatus offer={me.offer} onCancel={() => run({ type: 'game_cancel' })} />
           )}
-        </div>
-      )}
+          <QuickPlayTiles
+            offers={state.offers}
+            own={status === 'offer' ? me?.offer : null}
+            disabled={!canAct}
+            onPick={(control) => run({ type: 'quick_play', control })}
+          />
+          <CreateInvitation participant={participant} />
+        </section>
+
+        <section className="lobby-panel lobby-bot" aria-labelledby="bot-title">
+          <h2 id="bot-title">{t('lobby.botTitle')}</h2>
+          <BotTiles
+            disabled={!canAct}
+            onPick={(control, color) => run({ type: 'bot_game_create', control, color })}
+          />
+        </section>
+      </div>
     </section>
   );
 }

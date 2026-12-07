@@ -31,8 +31,8 @@ function watch(page: Page): Seen {
 
 async function startBotGame(page: Page, color: 'white' | 'black' | 'random'): Promise<void> {
   await expect(page.getByTestId('bot-game')).toBeEnabled();
-  await page.locator('#bot-color').selectOption(color);
-  await page.getByTestId('bot-game').click();
+  await page.getByTestId(`bot-color-${color}`).click();
+  await page.getByTestId('bot-tile-3+3').click();
   await expect(page.getByTestId('opponent-name')).toHaveText('Компьютер');
 }
 
@@ -85,19 +85,13 @@ test('BOT-08: the game against the computer is in the player history', async ({ 
   await expect(row.getByTestId('history-outcome')).toHaveText('Поражение, сдача');
 });
 
-test('L-049: the computer form offers the increments of quick play', async ({ browser }) => {
+test('L-153: the computer tiles are its 4 controls, all with an increment', async ({ browser }) => {
   const { page } = await guestPage(browser);
-  const options = (id: string) =>
-    page.locator(`${id} option`).evaluateAll((items) =>
-      items.map((item) => [item.getAttribute('value') ?? '', item.textContent ?? '']),
-    );
-
-  // The lobby renders after the guest session: wait for the forms before reading them.
-  await expect(page.locator('#quick-increment option')).toHaveCount(7);
-  await expect(page.locator('#bot-increment option')).toHaveCount(7);
-  const quick = await options('#quick-increment');
-  expect(quick.map(([value]) => value)).toEqual(['', '5', '10', '15', '20', '25', '30']); // PAR-06
-  expect(await options('#bot-increment')).toEqual(quick);
+  const tiles = page.getByTestId('bot-game').locator('[data-testid^="bot-tile-"]');
+  await expect(tiles).toHaveCount(4);
+  const values = await tiles.evaluateAll((items) => items.map((item) => item.getAttribute('data-testid') ?? ''));
+  expect(values.map((v) => v.replace('bot-tile-', ''))).toEqual(['3+3', '3+10', '5+5', '5+10']); // PAR-07
+  await expect(page.getByTestId('bot-color-random')).toHaveAttribute('aria-pressed', 'true'); // assumption 3
 });
 
 test('L-135: a rematch with the computer starts at once with swapped colors', async ({ browser }) => {

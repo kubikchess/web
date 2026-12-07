@@ -10,15 +10,15 @@ import {
   type OnlineGame,
   reduceGame,
 } from '../game/protocol';
+import { modeOf, type TimeMode } from '../rules/profile';
 
-export type Mode = 'blitz' | 'rapid';
 export type CreatorColor = 'white' | 'black' | 'random';
-export type Status = 'idle' | 'queued' | 'offer' | 'in_game';
+/** Who may accept a game (open-games): everyone, guests included, or registered players. */
+export type Access = 'all' | 'registered';
+export type Status = 'idle' | 'offer' | 'in_game';
 
-/** PAR-06: increments offered by the forms; the server accepts any 5–30. */
-export const INCREMENT_CHOICES: readonly (number | null)[] = [null, 5, 10, 15, 20, 25, 30];
-export const MODES: readonly Mode[] = ['blitz', 'rapid'];
 export const CREATOR_COLORS: readonly CreatorColor[] = ['white', 'black', 'random'];
+export const ACCESSES: readonly Access[] = ['all', 'registered'];
 
 export interface Member {
   kind: 'user' | 'guest' | 'bot';
@@ -29,9 +29,9 @@ export interface Member {
 export interface Offer {
   offer_id: string;
   creator: Member;
-  mode: Mode;
-  increment: number | null;
+  control: string; // "5+10", "10" (clock); one off the list is an offer from before it
   color: CreatorColor;
+  access: Access;
   created_at: string;
   expires_at: string;
 }
@@ -49,8 +49,7 @@ export interface ParticipantStateMessage {
   version: number;
   participant: Participant;
   status: Status;
-  queue: { mode: Mode; increment: number | null } | null;
-  offer: Offer | null;
+  offer: Offer | null; // the own waiting game
   game_id: string | null;
   rematch?: Rematch | null; // absent from a server before the rematch (rolling deploy)
 }
@@ -69,8 +68,7 @@ export interface GameStarted {
   version: number;
   color: 'white' | 'black';
   opponent: Member;
-  mode: Mode;
-  increment: number | null;
+  control: string;
   clocks: { white: number; black: number };
   fen: string;
 }
@@ -114,12 +112,11 @@ export type ServerMessage =
   | GameMessage;
 
 export type Command =
-  | { type: 'queue_join'; mode: Mode; increment: number | null }
-  | { type: 'queue_leave' }
-  | { type: 'game_create'; mode: Mode; increment: number | null; color: CreatorColor }
+  | { type: 'quick_play'; control: string }
+  | { type: 'game_create'; control: string; color: CreatorColor; access: Access }
   | { type: 'game_cancel' }
   | { type: 'game_accept'; offer_id: string }
-  | { type: 'bot_game_create'; mode: Mode; increment: number | null; color: CreatorColor }
+  | { type: 'bot_game_create'; control: string; color: CreatorColor }
   | { type: 'rematch_request'; game_id: string }
   | { type: 'rematch_leave'; game_id: string }
   | GameCommand;
@@ -127,7 +124,7 @@ export type Command =
 export interface LobbyState {
   me: ParticipantStateMessage | null;
   listVersion: number | null; // null until the first snapshot
-  offers: Offer[]; // visible games without the own one (CG-07), oldest first
+  offers: Offer[]; // visible waiting games without the own one (CG-07), oldest first
   game: OnlineGame | null; // the current game, kept after its end until dismissed
   needsResync: boolean; // an update was missed: reconnect for a new snapshot
   leftGameId: string | null; // finished game left on this page; its state is not shown again
@@ -227,7 +224,15 @@ function applyUpdate(state: LobbyState, update: LobbyUpdate): LobbyState {
   return { ...state, offers, listVersion: update.version };
 }
 
-/** CG-08: the list filter by mode. */
-export function visibleOffers(offers: readonly Offer[], mode: Mode | 'all'): Offer[] {
-  return offers.filter((o) => mode === 'all' || o.mode === mode);
+/**
+ * CG-08: the list filter by mode, a control off the list shows under "all" only; L-162: and by
+ * a part of the creator's nick, in any case.
+ */
+export function visibleOffers(offers: readonly Offer[], mode: TimeMode | 'all', nick = ''): Offer[] {
+  const part = nick.trim().toLocaleLowerCase('ru-RU');
+  return offers.filter(
+    (o) =>
+      (mode === 'all' || modeOf(o.control) === mode) &&
+      o.creator.display_name.toLocaleLowerCase('ru-RU').includes(part),
+  );
 }

@@ -23,8 +23,8 @@ test('L-145, L-146: lobby and game values are sent without cookies and reach the
   await page.goto('/');
   await page.getByRole('button', { name: 'Играть как гость' }).click();
   await expect(page.getByTestId('bot-game')).toBeEnabled();
-  await page.locator('#bot-color').selectOption('white'); // the first dice are ours: the game is ready
-  await page.getByTestId('bot-game').click();
+  await page.getByTestId('bot-color-white').click(); // the first dice are ours: the game is ready
+  await page.getByTestId('bot-tile-3+3').click();
   await expect(page.getByTestId('opponent-name')).toHaveText('Компьютер');
   await expect(page.getByTestId('game-status')).toContainText('Ваш ход');
 

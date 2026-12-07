@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Lobby and game on a phone (NFR-15): run in the iphone and android projects only (@phone).
-// The game is against the computer: no queue, so the two phone projects do not meet.
+// The game is against the computer: not a tile, so the two phone projects do not meet.
 import { expect, type Page, test } from '@playwright/test';
 
 import { tapMove } from './board';
@@ -60,11 +60,18 @@ test('L-051: the lobby fits a phone screen', { tag: '@phone' }, async ({ page })
 
   await asGuest(page);
 
-  for (const id of ['quick-play', 'bot-game']) {
+  // One column (redesign-lobby, decision 8): quick play, the computer, the list.
+  const ids = ['quick-play', 'bot-game', 'game-list'];
+  // Boxes are relative to the viewport: measure all of them at one scroll position.
+  const tops = await Promise.all(ids.map(async (id) => (await page.getByTestId(id).boundingBox())?.y ?? Number.NaN));
+  for (const id of ids) {
     await page.getByTestId(id).scrollIntoViewIfNeeded();
     await expect(page.getByTestId(id)).toBeVisible();
     await inWidth(page, page.getByTestId(id));
   }
+  expect(tops[0]).toBeLessThan(tops[1] ?? Number.NaN);
+  expect(tops[1]).toBeLessThan(tops[2] ?? Number.NaN);
+  for (const tile of await page.locator('[data-testid^="tile-"]').all()) await inWidth(page, tile);
   expect(await fitsWidth(page)).toBe(true);
 });
 
@@ -93,8 +100,8 @@ test('the header of a signed-in player with the rules link fits a phone', { tag:
 test('L-052: a game on a phone fits the screen and takes a move by tap', { tag: '@phone' }, async ({ page }) => {
   const seen = watch(page);
   await asGuest(page);
-  await page.locator('#bot-color').selectOption('white');
-  await page.getByTestId('bot-game').click();
+  await page.getByTestId('bot-color-white').click();
+  await page.getByTestId('bot-tile-3+3').click();
   await expect(page.getByTestId('opponent-name')).toHaveText('Компьютер');
 
   // A round can be skipped when no rolled piece can move: wait for one with moves.

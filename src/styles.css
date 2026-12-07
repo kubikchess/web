@@ -326,50 +326,351 @@ a.button.secondary {
   gap: 4px;
 }
 
-/* Lobby (task 8) */
+/* Lobby, layout A (redesign-lobby) */
+main:has(> .lobby-page) {
+  max-width: 1360px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .lobby {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 1.4fr) minmax(240px, 0.85fr);
+  grid-template-areas: 'list tiles bot';
+  gap: 24px;
+  align-items: start;
+}
+
+/* Phone and narrow windows: quick play, the computer, the list (redesign-lobby, decision 8). */
+@media (max-width: 900px) {
+  .lobby {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'tiles' 'bot' 'list';
+  }
+}
+
+.lobby-panel {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-}
-
-.lobby-block {
+  gap: 14px;
+  min-width: 0;
+  padding: 20px;
   background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 16px;
+  border: 1.5px solid var(--fg);
+  border-radius: 20px;
 }
 
-.form-row {
+.lobby-list {
+  grid-area: list;
+}
+
+.lobby-tiles {
+  grid-area: tiles;
+}
+
+.lobby-bot {
+  grid-area: bot;
+  background: #e9dcc4;
+}
+
+.lobby-panel h1,
+.lobby-panel h2 {
+  margin: 0;
+}
+
+.lobby-panel h1 {
+  font-size: 1.8rem;
+}
+
+.center {
+  align-self: center;
+  text-align: center;
+}
+
+.note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.bot-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.bot-games {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 84px;
+  padding: 12px 6px;
+  color: var(--fg);
+  background: var(--panel);
+  border: 1.5px solid var(--fg);
+  border-radius: 16px;
+}
+
+.tile:not(:disabled):hover {
+  box-shadow: 0 4px 0 var(--fg);
+}
+
+.tile.mine {
+  color: var(--panel);
+  background: var(--fg);
+}
+
+.tile-control {
+  font-size: clamp(1.5rem, 3vw, 2.4rem);
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.bot-tile .tile-control {
+  font-size: 1.7rem;
+}
+
+.tile-sub {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.tile-count {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 22px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: #ece6da;
+}
+
+.tile-count.active {
+  color: var(--panel);
+  background: var(--fg);
+}
+
+.tile.mine .tile-count {
+  color: var(--fg);
+  background: var(--panel);
+}
+
+.waiting {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 12px;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  color: var(--panel);
+  background: var(--fg);
+}
+
+button.secondary.inverse {
+  color: var(--panel);
+  border-color: var(--panel);
+}
+
+.choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--fg);
+  color: var(--fg);
+  background: var(--panel);
+}
+
+.chip.on {
+  color: var(--panel);
+  background: var(--fg);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.field input {
+  font: inherit;
+  font-size: 1rem;
+  color: var(--fg);
+  padding: 8px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  background: #faf8f3;
 }
 
 .offers {
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
 }
 
-.offers th,
-.offers td {
-  text-align: left;
-  padding: 6px 8px;
+.offer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
   border-bottom: 1px solid var(--border);
 }
 
-.offers th {
-  color: var(--muted);
-  font-weight: normal;
+.offer-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
-@media (max-width: 600px) {
-  .offers th:nth-child(4),
-  .offers td:nth-child(4) {
-    display: none;
-  }
+.offer-nick {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.offer-details {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.color-dot {
+  flex: none;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--fg);
+  border-radius: 50%;
+  background: var(--panel);
+}
+
+.color-dot.black {
+  background: var(--fg);
+}
+
+.color-dot.random {
+  background: linear-gradient(90deg, var(--panel) 50%, var(--fg) 50%);
+}
+
+/* The create screen (open-games, L-164) */
+.create-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.create-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.create-page h1,
+.create-page h2 {
+  margin: 0;
+}
+
+.color-choice {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 8px;
+  color: var(--fg);
+  background: var(--panel);
+  border: 1.5px solid var(--fg);
+  border-radius: 16px;
+}
+
+.color-choice.on {
+  color: var(--panel);
+  background: var(--fg);
+}
+
+.color-choice .color-dot {
+  width: 32px;
+  height: 32px;
+  border-color: currentcolor;
+}
+
+.access-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.access-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  cursor: pointer;
+}
+
+.access-choice.on {
+  border-color: var(--fg);
+  background: #f4ede0;
+}
+
+.access-choice span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.summary {
+  margin: 0;
+  font-weight: 600;
 }
 
 .muted {

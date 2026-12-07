@@ -49,7 +49,8 @@ const router = createBrowserRouter([
   {
     element: <Layout />,
     children: [
-      { path: '/', element: <HomePage /> },
+      // One element for the lobby and its create screen: the lobby connection stays open.
+      { element: <HomePage />, children: [{ path: '/', element: null }, { path: '/create', element: null }] },
       { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },
       { path: '/verify-email', element: <VerifyEmailPage /> },

@@ -152,6 +152,22 @@ describe('screens', () => {
     ]);
   });
 
+  it('L-141: the create screen of the lobby is a screen of its own', () => {
+    const s = screens(null);
+    s.metrics.opened('lobby');
+    s.at(200);
+    s.metrics.ready('lobby');
+    s.at(1000);
+    s.metrics.opened('create'); // the same page and connection, another screen
+    s.at(1030);
+    s.metrics.ready('create');
+
+    expect(s.values()).toEqual([
+      { kind: 'screen_ready', key: 'lobby', ms: 200 },
+      { kind: 'screen_ready', key: 'create', ms: 30 },
+    ]);
+  });
+
   it('readiness counts once per showing; opening the same screen again changes nothing', () => {
     const s = screens(null);
     s.metrics.opened('lobby');

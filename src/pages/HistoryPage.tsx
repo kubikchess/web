@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '../auth/context';
 import { fetchHistory, type HistoryEntry } from '../gamesApi';
+import { controlText } from '../lobby/timeControl';
 import { opponentName } from '../names';
 import { useScreenMetrics } from '../metrics/useScreenMetrics';
 
@@ -18,18 +19,13 @@ function HistoryRow({ entry }: { entry: HistoryEntry }) {
     hour: '2-digit',
     minute: '2-digit',
   });
-  const kind = t(`lobby.mode.${entry.mode}`);
-  const increment = entry.increment === null ? '' : ` + ${entry.increment} ${t('lobby.seconds')}`;
   const reason = t(`reason.${entry.reason}`, { defaultValue: entry.reason });
   return (
     <tr data-testid="history-row">
       <td>{date}</td>
       <td>{opponentName(entry.opponent, t, { markGuest: true })}</td>
       <td>{t(`side.${entry.color}`)}</td>
-      <td>
-        {kind}
-        {increment}
-      </td>
+      <td data-testid="history-control">{controlText(t, entry.control)}</td>
       <td data-testid="history-outcome">
         {t(`history.outcome.${entry.outcome}`)}, {reason}
       </td>

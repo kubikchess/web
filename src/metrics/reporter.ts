@@ -2,7 +2,15 @@
 // Browser speed values, sent in reports to POST /metrics/web (platform NFR-24, docs/api.md).
 // No cookies, no ids, nothing kept between pages: a lost report is lost.
 
-export type Screen = 'lobby' | 'game' | 'rules' | 'about' | 'legal' | 'auth' | 'history';
+export type Screen =
+  | 'lobby'
+  | 'create'
+  | 'game'
+  | 'rules'
+  | 'about'
+  | 'legal'
+  | 'auth'
+  | 'history';
 export type Kind = 'page_load' | 'screen_ready' | 'command' | 'interaction';
 
 export interface WebValue {

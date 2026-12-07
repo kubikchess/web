@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Online game end to end: moves, resignation, draw, reload and history (task 9, ADR 0010).
-// Tests run in parallel in one lobby: each one plays its own mode and increment.
+// Tests run in parallel in one lobby: each one plays its own time control.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 
 import { clickMove } from './board';
@@ -54,31 +54,17 @@ async function player(browser: Browser): Promise<Player> {
   return { page, seen };
 }
 
-// Queues of this file: none of the lobby tests' (rapid 30, rapid 25). Copies of a test made by
-// --repeat-each get their own queue, or they would be matched with each other.
-const QUEUES: ['blitz' | 'rapid', string][] = [
-  ['blitz', '5'],
-  ['blitz', '10'],
-  ['blitz', '15'],
-  ['rapid', '5'],
-  ['rapid', '10'],
-  ['blitz', '20'],
-  ['blitz', '25'],
-  ['blitz', '30'],
-  ['rapid', '15'],
-  ['rapid', '20'],
-];
+// Tiles of this file: none of the lobby tests' (30, 10+10) or the rematch tests' (10, 5+10).
+// The 9 controls leave no tiles for copies made by --repeat-each: a copy throws.
+const QUEUES: string[] = ['1+1', '3', '3+3', '5', '5+5'];
 const TESTS_IN_FILE = 5;
 
-/** Quick play for both; returns [the side to move, the other] once the first round has moves. */
+/** The same tile for both; returns [the side to move, the other] once the first round has moves. */
 async function seat(a: Player, b: Player, slot: number): Promise<[Player, Player]> {
   const queue = QUEUES[slot + TESTS_IN_FILE * test.info().repeatEachIndex];
-  if (!queue) throw new Error('no free queue for this test copy');
-  const [mode, increment] = queue;
+  if (!queue) throw new Error('no free tile for this test copy');
   for (const p of [a, b]) {
-    await p.page.locator('#quick-mode').selectOption(mode);
-    await p.page.locator('#quick-increment').selectOption(increment);
-    await p.page.getByTestId('quick-play').click();
+    await p.page.getByTestId(`tile-${queue}`).click();
   }
   const ownRound = (p: Player) => p.page.getByTestId('game-status').filter({ hasText: 'Ваш ход' });
   await expect.poll(async () => (await ownRound(a).count()) + (await ownRound(b).count())).toBe(1);
@@ -150,5 +136,6 @@ test('L-035: the history keeps the game of a player, not of a guest', async ({ b
   const row = alice.page.getByTestId('history-row').first();
   await expect(row.getByTestId('history-outcome')).toHaveText('Поражение, сдача');
   await expect(row).toContainText('(гость)');
+  await expect(row.getByTestId('history-control')).toHaveText('Блиц, 5+5'); // the queue of slot 4
   await expect(stranger.page.getByRole('link', { name: 'История' })).toHaveCount(0);
 });

@@ -23,7 +23,8 @@ test('L-077: the rules page opens without a session from the header', async ({ p
   await expect(rules.getByRole('heading', { level: 2 })).toHaveText(SECTIONS);
   // Profile numbers are filled in (L-079 keeps them equal to the server profile).
   await expect(rules).toContainText('48 ходов подряд');
-  await expect(rules).toContainText('Блиц — 3 минуты');
+  await expect(rules).toContainText('Пуля — 1+1, 3, 3+3; блиц — 5, 5+5, 5+10; рапид — 10, 10+10, 30');
+  await expect(rules).toContainText('С компьютером — 3+3, 3+10, 5+5, 5+10');
   await expect(rules).not.toContainText('{{');
   // No old product name: L-076 checks the texts (ru.json) without naming it here.
 });
@@ -56,7 +57,7 @@ async function guestBotGame(page: Page): Promise<void> {
   await page.goto('/');
   await page.getByRole('button', { name: 'Играть как гость' }).click();
   await expect(page.getByTestId('quick-play')).toBeVisible();
-  await page.getByTestId('bot-game').click();
+  await page.getByTestId('bot-tile-3+3').click();
   await expect(page.getByTestId('opponent-name')).toHaveText('Компьютер');
 }
 

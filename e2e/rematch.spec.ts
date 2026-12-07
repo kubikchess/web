@@ -4,10 +4,11 @@ import { type Browser, expect, type Page, test } from '@playwright/test';
 
 import { verifiedPlayer } from './users';
 
-// One by one in one worker: all tests of this file share a queue without increment, which no
-// other file uses. Copies made by --repeat-each run in parallel and need a queue each.
+// One by one in one worker: all tests of this file share the tile of control 10, which no
+// other file uses. Copies made by --repeat-each run in parallel and need a tile each: there
+// is one spare control (5+10; lobby.spec.ts creates a white game of it, which tiles skip).
 test.describe.configure({ mode: 'default' });
-const QUEUE_MODES = ['blitz', 'rapid'] as const;
+const QUEUE_CONTROLS = ['10', '5+10'] as const;
 
 /** The server waits 15 s for an answer here (playwright.config.ts). */
 const EXPIRY_TIMEOUT_MS = 25_000;
@@ -32,12 +33,10 @@ async function player(browser: Browser): Promise<Page> {
 }
 
 async function play(a: Page, b: Page): Promise<void> {
-  const mode = QUEUE_MODES[test.info().repeatEachIndex];
-  if (!mode) throw new Error('no free queue for this test copy');
+  const control = QUEUE_CONTROLS[test.info().repeatEachIndex];
+  if (!control) throw new Error('no free tile for this test copy');
   for (const page of [a, b]) {
-    await page.locator('#quick-mode').selectOption(mode);
-    await page.locator('#quick-increment').selectOption('');
-    await page.getByTestId('quick-play').click();
+    await page.getByTestId(`tile-${control}`).click();
   }
   for (const page of [a, b]) await expect(page.getByTestId('resign')).toBeEnabled();
 }

@@ -12,8 +12,8 @@ async function guestBotGame(page: Page): Promise<void> {
   await page.goto('/');
   await page.getByRole('button', { name: 'Играть как гость' }).click();
   await expect(page.getByTestId('bot-game')).toBeEnabled();
-  await page.locator('#bot-color').selectOption('black');
-  await page.getByTestId('bot-game').click();
+  await page.getByTestId('bot-color-black').click();
+  await page.getByTestId('bot-tile-3+3').click();
   await expect(page.getByTestId('opponent-name')).toHaveText('Компьютер');
 }
 

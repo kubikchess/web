@@ -79,8 +79,8 @@ async function startBotGame(page: Page, net: Network): Promise<string> {
   await page.goto('/');
   await page.getByRole('button', { name: 'Играть как гость' }).click();
   await expect(page.getByTestId('bot-game')).toBeEnabled();
-  await page.locator('#bot-color').selectOption('white');
-  await page.getByTestId('bot-game').click();
+  await page.getByTestId('bot-color-white').click();
+  await page.getByTestId('bot-tile-3+3').click();
   await expect(page.getByTestId('opponent-name')).toHaveText('Компьютер');
   // A round can be skipped when no rolled piece can move: wait for one with moves.
   await expect.poll(() => net.ownRound, { timeout: ROUND_TIMEOUT_MS }).toBe(true);
