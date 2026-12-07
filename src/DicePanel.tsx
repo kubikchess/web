@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { DiceState } from './api';
 import { diceSlots } from './dice';
-import { glyph } from './pieces';
+import { PieceIcon } from './PieceIcon';
 
 export function DicePanel({ dice }: { dice: Pick<DiceState, 'color' | 'faces' | 'remaining'> | null }) {
   const { t } = useTranslation();
@@ -21,7 +21,7 @@ export function DicePanel({ dice }: { dice: Pick<DiceState, 'color' | 'faces' | 
             data-used={slot.used}
             title={t(`piece.${slot.piece}`)}
           >
-            <span aria-hidden="true">{glyph(dice.color, slot.piece)}</span>
+            <PieceIcon color={dice.color} piece={slot.piece} />
             <span className="die-label">{t(`piece.${slot.piece}`)}</span>
           </li>
         ))}

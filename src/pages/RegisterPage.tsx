@@ -11,6 +11,7 @@ import { errorMessage } from '../errors';
 import { ApiError } from '../http';
 import { CONSENT_IDS, type ConsentId, consentsBody, fetchLegal, LEGAL_PAGES } from '../legalApi';
 import { useScreenMetrics } from '../metrics/useScreenMetrics';
+import { AuthCard } from '../site/AuthCard';
 
 const UNTICKED: Record<ConsentId, boolean> = { terms: false, personal_data: false };
 
@@ -122,8 +123,9 @@ export function RegisterPage() {
     });
 
   return (
-    <section className="page narrow">
-      <h1>{t('auth.registerTitle')}</h1>
+    <AuthCard tab="register">
+      <h1 className="visually-hidden">{t('auth.registerTitle')}</h1>
+      <p className="auth-hint">{t('auth.registerHint')}</p>
       <Form onSubmit={submit} busy={busy} error={error} submitLabel={t('auth.registerSubmit')}>
         <Field label={t('auth.email')} name="email" type="email" value={email} onChange={setEmail} autoComplete="email" />
         <Field
@@ -164,9 +166,6 @@ export function RegisterPage() {
           </p>
         )}
       </Form>
-      <p>
-        <Link to="/login">{t('auth.haveAccountLink')}</Link>
-      </p>
-    </section>
+    </AuthCard>
   );
 }

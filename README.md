@@ -12,6 +12,13 @@ GPL-3.0-or-later, see [LICENSE](LICENSE). The board component
 [chessground](https://github.com/lichess-org/chessground) is GPL-3.0-or-later, so the frontend is too.
 The game server is not open source and is not part of this repository.
 
+Images in `src/assets/` and `public/`:
+- the KubikChess logo and the tab icon made of it are GPL-3.0-or-later like the rest of the frontend;
+  the letters are drawn with the DejaVu Sans font, its license is in
+  [src/assets/LICENSE-DejaVu.txt](src/assets/LICENSE-DejaVu.txt);
+- the illustration with pieces and dice comes with the owner's note on its origin and use,
+  [src/assets/illustration-NOTICE.txt](src/assets/illustration-NOTICE.txt).
+
 ## How it works
 
 The client knows no game rules. The server rolls the dice, sends the result and the allowed moves,

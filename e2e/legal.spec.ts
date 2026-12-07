@@ -45,7 +45,8 @@ test('L-059: registration does not go without both consents', async ({ page }) =
 
   // The links open the texts in a new tab, the form stays.
   const opened = page.waitForEvent('popup');
-  await page.getByRole('link', { name: 'согласие на обработку персональных данных' }).click();
+  // The form's link, not the same document in the footer.
+  await page.getByRole('main').getByRole('link', { name: 'согласие на обработку персональных данных' }).click();
   await expect((await opened).getByTestId('legal-personal_data')).toBeVisible();
   await expect(page.getByLabel('E-mail')).toHaveValue(email);
 });

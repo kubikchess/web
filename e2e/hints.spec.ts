@@ -258,3 +258,60 @@ test('no hint about the attacked king while waiting for the roll', async ({ page
   await expect(page.getByTestId('status')).toBeVisible();
   await expect(page.getByTestId('move-hint')).toHaveCount(0);
 });
+
+async function tapSquare(page: Page, square: string) {
+  const { x, y } = await squareCenter(page, square);
+  await page.touchscreen.tap(x, y);
+}
+
+// Random dice give no chosen round in a game with the computer, so the phone layout is checked
+// on the stubbed hot-seat: both screens use the same GameLayout.
+test('L-179: the highlighted rule on a phone: the hint by the dice, the number on «Правила»', { tag: '@phone' }, async ({ page }) => {
+  const round = {
+    fen: '7k/8/8/8/8/3P4/8/1NBRK3 w - - 0',
+    faces: ['knight', 'rook', 'rook'] as Piece[],
+    allowed: ['b1a3', 'b1c3', 'd1d2'],
+    movesLeft: 2,
+    blocked: [{ move: 'b1d2', reason: 'maximum' as const, moves: 1, attackers: [] }],
+  };
+  const after = state({
+    ...round,
+    fen: '7k/8/8/8/8/N2P4/8/2BRK3 w - - 1',
+    remaining: ['rook', 'rook'],
+    allowed: ['d1d2'],
+    movesLeft: 1,
+    blocked: [],
+    version: 2,
+  });
+  const sent = await openHotSeat(page, state(round), after);
+  await expect(page.getByTestId('rule-badge')).toHaveCount(0);
+
+  await tapSquare(page, 'b1');
+  await tapSquare(page, 'd2');
+
+  // The hint next to the dice, the full text in its title.
+  const hint = page.getByTestId('move-hint');
+  const text = 'Так получится только 1 ход из 2, а нужно сделать как можно больше ходов';
+  await expect(hint).toHaveText(text);
+  await expect(hint).toHaveAttribute('title', text);
+  const hintBox = await hint.boundingBox();
+  const dieBox = await page.getByTestId('die').last().boundingBox();
+  if (!hintBox || !dieBox) throw new Error('no box');
+  expect(hintBox.x).toBeGreaterThanOrEqual(dieBox.x + dieBox.width);
+  expect(hintBox.y).toBeLessThan(dieBox.y + dieBox.height);
+  // The number of the item `maximum` on the button.
+  await expect(page.getByTestId('rule-badge')).toHaveText('3');
+  expect(sent).toEqual([]);
+
+  await page.getByTestId('open-rules').tap();
+  const sheet = page.getByTestId('rules-sheet');
+  await expect(sheet.locator('li.highlighted')).toHaveAttribute('data-rule', 'maximum');
+  await expect(sheet.locator('li[data-rule]').nth(2)).toHaveAttribute('data-rule', 'maximum');
+  await sheet.getByRole('button', { name: 'Закрыть' }).tap();
+
+  await tapSquare(page, 'b1');
+  await tapSquare(page, 'a3');
+  await expect.poll(() => sent).toEqual(['b1a3']);
+  await expect(hint).toHaveCount(0);
+  await expect(page.getByTestId('rule-badge')).toHaveCount(0);
+});

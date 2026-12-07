@@ -1,16 +1,27 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* --- Tokens (redesign-site, decisions 1 and 2) --- */
 :root {
   --bg: #f4f1ea;
   --fg: #1d1d1f;
-  --muted: #6b6560;
-  --accent: #8b5a2b;
+  --muted: #5c5650;
+  --accent: #8b5a2b; /* link hover, the running clock */
   --accent-fg: #ffffff;
   --panel: #ffffff;
+  --sand: #e9dcc4; /* the computer block, avatars */
+  --soft: #faf8f3; /* input fields, card footers */
+  --line: #e6dfd2; /* thin separators */
   --border: #d9d2c5;
+  --highlight: #f5d58a; /* the highlighted rule and its number */
   --error: #b3261e;
+  --radius-s: 12px;
+  --radius-l: 20px;
+  --radius-pill: 999px;
+  --edge: 1.5px solid var(--fg); /* cards, tiles and secondary buttons */
   /* Wide game panel: a round of three moves fits one line of the game record (L-098). */
   --game-panel-width: 430px;
-  font-family: system-ui, sans-serif;
+  /* System fonts: nothing is loaded from other servers (decision 2). */
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   color: var(--fg);
   background: var(--bg);
 }
@@ -28,7 +39,9 @@ main {
 }
 
 h1 {
-  font-size: 1.4rem;
+  font-size: 1.8rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   margin: 0 0 16px;
 }
 
@@ -37,16 +50,9 @@ h2 {
   margin: 0 0 8px;
 }
 
-.layout {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
-  align-items: flex-start;
-}
-
 .board-area {
   position: relative;
-  width: min(100%, 600px);
+  width: 100%;
 }
 
 .board {
@@ -62,21 +68,22 @@ h2 {
 
 /* The hint line under the board (GS-12, GS-13). */
 .move-hint {
-  margin: 8px 0 0;
-  padding: 8px 12px;
-  border-left: 4px solid var(--accent);
-  background: #fbf6ee;
-  border-radius: 4px;
+  margin: 12px 0 0;
+  padding: 10px 16px;
+  border: var(--edge);
+  border-radius: var(--radius-s);
+  background: var(--highlight);
+  font-weight: 500;
 }
 
 .panel {
-  flex: 1 1 260px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+  box-sizing: border-box;
   background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: var(--edge);
+  border-radius: var(--radius-l);
   padding: 16px;
 }
 
@@ -106,10 +113,13 @@ h2 {
   display: flex;
   flex-direction: column;
   align-items: center;
+  box-sizing: border-box;
   min-width: 64px;
   padding: 8px;
-  border: 2px solid var(--accent);
-  border-radius: 8px;
+  border: var(--edge);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 3px 3px 0 var(--fg);
   font-size: 2rem;
   line-height: 1;
 }
@@ -117,6 +127,26 @@ h2 {
 .die.used {
   opacity: 0.35;
   border-style: dashed;
+}
+
+/* A board piece image outside the board: chessground positions pieces absolutely in 1/8 squares. */
+.piece-icon {
+  display: block;
+  width: 36px;
+  height: 36px;
+}
+
+.piece-icon piece {
+  position: static;
+  display: block;
+  width: 100%;
+  height: 100%;
+  will-change: auto;
+}
+
+.promotion-choices .piece-icon {
+  width: 48px;
+  height: 48px;
 }
 
 .die-label {
@@ -135,24 +165,129 @@ h2 {
   gap: 8px;
 }
 
-button {
+/* --- Components: buttons, fields, cards, tabs, sheets --- */
+
+/* Primary: black pill; secondary: white with a black edge; quiet: text only. */
+button,
+a.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 44px;
   font: inherit;
-  padding: 8px 16px;
-  border-radius: 6px;
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: var(--accent-fg);
+  font-weight: 600;
+  padding: 8px 20px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--fg);
+  background: var(--fg);
+  color: var(--panel);
+  text-decoration: none;
   cursor: pointer;
 }
 
-button.secondary {
+button.secondary,
+a.button.secondary {
+  background: var(--panel);
+  color: var(--fg);
+}
+
+button.quiet {
+  min-height: 0;
+  padding: 4px 8px;
+  border-color: transparent;
   background: transparent;
-  color: var(--accent);
+  color: var(--fg);
+  text-decoration: underline;
 }
 
 button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.card {
+  box-sizing: border-box;
+  background: var(--panel);
+  border: var(--edge);
+  border-radius: var(--radius-l);
+}
+
+.tabs {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+
+.tabs [role='tab'] {
+  min-height: 52px;
+  border: 0;
+  border-bottom: 1.5px solid var(--line);
+  border-radius: 0;
+  background: var(--soft);
+  color: var(--muted);
+}
+
+.tabs [role='tab'][aria-selected='true'] {
+  border-bottom-color: var(--fg);
+  background: var(--panel);
+  color: var(--fg);
+}
+
+/* A layer over the screen (the game record and the short rules on a phone). */
+dialog.sheet {
+  box-sizing: border-box;
+  width: min(100% - 16px, 520px);
+  max-height: 80vh;
+  padding: 0;
+  border: var(--edge);
+  border-radius: var(--radius-l);
+  background: var(--panel);
+  color: var(--fg);
+}
+
+dialog.sheet::backdrop {
+  background: rgb(29 29 31 / 45%);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sheet-head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.sheet-head h2:focus {
+  outline: none;
+}
+
+/* In a layer the record and the rules are open and need no toggle or card of their own. */
+.rules-summary.in-sheet,
+.game-record.in-sheet {
+  padding: 0;
+  border: 0;
+}
+
+.rules-summary.in-sheet > summary,
+.game-record.in-sheet > summary {
+  display: none;
+}
+
+.game-record.in-sheet .game-record-scroll {
+  max-height: none;
+}
+
+.sheet-body {
+  max-height: calc(80vh - 70px);
+  overflow-y: auto;
+  padding: 12px 16px;
 }
 
 .error {
@@ -193,52 +328,114 @@ button:disabled {
 
 /* --- Header and account pages (task 7) --- */
 
+/* Header (site-pages, decision 4): the logo left, the items right; a menu button below 760 px. */
 .site-header {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  padding: 8px 16px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
+  box-sizing: border-box;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 8px 24px;
 }
 
 .brand {
-  font-weight: 700;
-  font-size: 1.1rem;
-  color: var(--fg);
-  text-decoration: none;
+  display: block;
+  line-height: 0;
+}
+
+.brand-logo {
+  width: 96px;
+  height: 48px;
+  object-fit: contain;
 }
 
 .account {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  justify-content: flex-end;
+  gap: 8px 22px;
+  font-weight: 500;
+}
+
+.account a:not(.button) {
+  text-decoration: none;
+}
+
+.account a:not(.button):hover {
+  text-decoration: underline;
+}
+
+.menu-button {
+  display: none;
 }
 
 .participant {
   font-weight: 600;
 }
 
+@media (max-width: 759px) {
+  .site-header {
+    padding: 4px 8px;
+  }
+
+  .brand-logo {
+    width: 72px;
+    height: 36px;
+  }
+
+  .menu-button {
+    display: inline-flex;
+    min-height: 40px;
+    padding: 0 10px;
+    border-radius: var(--radius-s);
+  }
+
+  /* The menu: the same items in a column under the header. */
+  .account {
+    display: none;
+  }
+
+  .account.open {
+    position: absolute;
+    top: 100%;
+    right: 8px;
+    left: 8px;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 12px;
+    background: var(--panel);
+    border: var(--edge);
+    border-radius: var(--radius-l);
+    box-shadow: 0 8px 24px rgb(29 29 31 / 15%);
+  }
+
+  .account.open > a:not(.button),
+  .account.open > .participant {
+    padding: 10px 8px;
+  }
+}
+
 a {
+  color: var(--fg);
+}
+
+a:hover {
   color: var(--accent);
 }
 
-a.button {
-  display: inline-block;
-  padding: 8px 16px;
-  border-radius: 6px;
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: var(--accent-fg);
-  text-decoration: none;
+a.button:hover {
+  color: var(--panel);
 }
 
-a.button.secondary {
-  background: transparent;
-  color: var(--accent);
+a.button.secondary:hover {
+  color: var(--fg);
 }
 
 .banner {
@@ -248,8 +445,154 @@ a.button.secondary {
   border-bottom: 1px solid var(--border);
 }
 
+/* Account pages without tabs (forgot password, no letter, reset, verify): the same card (decision 5). */
 .page.narrow {
-  max-width: 420px;
+  box-sizing: border-box;
+  max-width: 460px;
+  margin: 8px auto;
+  padding: 24px;
+  background: var(--panel);
+  border: var(--edge);
+  border-radius: var(--radius-l);
+}
+
+button.big,
+a.button.big {
+  min-height: 52px;
+  padding: 0 28px;
+  font-size: 1.05rem;
+}
+
+/* --- Home page without a session (site-pages, decision 5) --- */
+
+main:has(> .home),
+main:has(> .auth-layout) {
+  max-width: 1200px;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: center;
+  padding: 16px 0 32px;
+}
+
+.hero h1 {
+  font-size: clamp(2rem, 4.2vw, 3.2rem);
+  line-height: 1.08;
+}
+
+.hero-intro {
+  max-width: 34em;
+  margin: 0 0 24px;
+  font-size: 1.1rem;
+  color: var(--muted);
+}
+
+.guest-entry .legal-notice {
+  margin: 10px 0 0;
+}
+
+.hero-illustration,
+.auth-illustration {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.home-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.home-card {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  padding: 20px;
+}
+
+.home-card svg {
+  flex: none;
+}
+
+.home-card h2 {
+  font-size: 1.1rem;
+}
+
+.home-card p {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* --- Login and registration card --- */
+
+.auth-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
+  gap: 40px;
+  align-items: center;
+}
+
+.auth-card {
+  overflow: hidden;
+}
+
+.auth-body {
+  padding: 24px;
+}
+
+.auth-body .form button[type='submit'] {
+  align-self: stretch;
+}
+
+.auth-hint {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.auth-guest {
+  padding: 20px 24px 24px;
+  border-top: 1.5px solid var(--line);
+  background: var(--soft);
+}
+
+.auth-guest .actions > button {
+  width: 100%;
+}
+
+@media (max-width: 759px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding-top: 0;
+  }
+
+  .home-cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .auth-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Assumption 6: no illustration on the phone login page. */
+  .auth-illustration {
+    display: none;
+  }
+
+  .hero .actions > * {
+    flex: 1 1 100%;
+  }
+}
+
+@media (min-width: 760px) and (max-width: 1023px) {
+  .home-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* --- Legal documents and footer (SEC-12) --- */
@@ -258,14 +601,72 @@ a.button.secondary {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px 24px;
-  padding: 16px;
-  border-top: 1px solid var(--border);
-  font-size: 0.9rem;
+  gap: 8px 20px;
+  padding: 18px 24px;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+  color: var(--muted);
 }
 
+.site-footer a {
+  color: var(--muted);
+}
+
+/* Documents, the rules and the About page: a text card on the shared tokens (task 6.1). */
 .page.legal {
-  max-width: 720px;
+  box-sizing: border-box;
+  max-width: 780px;
+  margin: 8px auto;
+  padding: 32px 40px;
+  background: var(--panel);
+  border: var(--edge);
+  border-radius: var(--radius-l);
+  line-height: 1.55;
+}
+
+.page.legal h2 {
+  margin: 28px 0 8px;
+  font-size: 1.2rem;
+}
+
+@media (max-width: 759px) {
+  .page.legal {
+    padding: 20px 18px;
+  }
+}
+
+/* History of games: a table in a card, scrolled sideways on a narrow screen. */
+.page.history {
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.table-card {
+  overflow-x: auto;
+}
+
+.history-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.history-table th {
+  padding: 12px 16px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.history-table td {
+  padding: 12px 16px;
+  border-top: 1.5px solid var(--line);
+}
+
+.page.history > .actions {
+  margin-top: 16px;
 }
 
 .page.legal p {
@@ -300,21 +701,6 @@ a.button.secondary {
 
 .form button[type='submit'] {
   align-self: flex-start;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.field input {
-  font: inherit;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--panel);
-  color: var(--fg);
 }
 
 .links {
@@ -363,8 +749,8 @@ main:has(> .lobby-page) {
   min-width: 0;
   padding: 20px;
   background: var(--panel);
-  border: 1.5px solid var(--fg);
-  border-radius: 20px;
+  border: var(--edge);
+  border-radius: var(--radius-l);
 }
 
 .lobby-list {
@@ -377,7 +763,7 @@ main:has(> .lobby-page) {
 
 .lobby-bot {
   grid-area: bot;
-  background: #e9dcc4;
+  background: var(--sand);
 }
 
 .lobby-panel h1,
@@ -436,7 +822,7 @@ fieldset {
   padding: 12px 6px;
   color: var(--fg);
   background: var(--panel);
-  border: 1.5px solid var(--fg);
+  border: var(--edge);
   border-radius: 16px;
 }
 
@@ -512,9 +898,10 @@ button.secondary.inverse {
 }
 
 .chip {
+  min-height: 36px;
   padding: 6px 14px;
-  border-radius: 999px;
-  border: 1.5px solid var(--fg);
+  border-radius: var(--radius-pill);
+  border: var(--edge);
   color: var(--fg);
   background: var(--panel);
 }
@@ -536,10 +923,10 @@ button.secondary.inverse {
   font: inherit;
   font-size: 1rem;
   color: var(--fg);
-  padding: 8px 12px;
-  border: 1.5px solid var(--border);
-  border-radius: 10px;
-  background: #faf8f3;
+  padding: 10px 14px;
+  border: 1.5px solid #cfc6b6;
+  border-radius: var(--radius-s);
+  background: var(--soft);
 }
 
 .offers {
@@ -625,7 +1012,7 @@ button.secondary.inverse {
   padding: 14px 8px;
   color: var(--fg);
   background: var(--panel);
-  border: 1.5px solid var(--fg);
+  border: var(--edge);
   border-radius: 16px;
 }
 
@@ -677,30 +1064,74 @@ button.secondary.inverse {
   color: var(--muted);
 }
 
-/* Online game (task 9) */
-.clock {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
+/* Player bars (decision 6): the letter, the name and colour, the clock; the running one is dark. */
+.player-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
   padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--panel);
 }
 
-.clock.running {
-  border-color: var(--accent);
-  background: #fbf6ee;
+.player-letter {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--sand);
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.player-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.player-name {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-meta {
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .clock-time {
   font-variant-numeric: tabular-nums;
-  font-size: 1.5rem;
-  font-weight: 600;
+  font-size: 1.9rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
-.clock.low .clock-time {
+.player-bar.running {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--panel);
+}
+
+.player-bar.running .player-letter {
+  background: var(--panel);
+}
+
+.player-bar.running .player-meta {
+  color: var(--line);
+}
+
+.player-bar.low .clock-time {
   color: var(--error);
+}
+
+.player-bar.running.low .clock-time {
+  color: #ff8a80;
 }
 
 .draw-offer {
@@ -720,11 +1151,11 @@ button.secondary.inverse {
 
 /* Short rules: a card of its own; below the board and the panel unless the screen is wide. */
 .rules-summary {
-  flex: 1 1 100%;
+  box-sizing: border-box;
   background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 12px 16px;
+  border: var(--edge);
+  border-radius: var(--radius-l);
+  padding: 14px 16px;
   font-size: 0.9rem;
 }
 
@@ -753,6 +1184,9 @@ button.secondary.inverse {
 
 /* Game record (GS-09): at the end of the panel; collapsed on a phone like the short rules. */
 .game-record {
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-s);
   font-size: 0.9rem;
 }
 
@@ -800,46 +1234,277 @@ button.secondary.inverse {
 }
 
 /*
- * Wide screens (GS-09, L-098): the panel is wide enough for a round of three moves in one line
- * of the game record. From 1280 px the rules stand left of the board in a narrower column; from
- * 1100 px to 1279 px they go below the board and the panel, so the board keeps 600 px.
+ * The game screen (decision 6): the panel keeps --game-panel-width so a round of three moves fits
+ * one line of the game record (L-098); the window width moves the rules and the dice instead.
+ *   from 1440 px  rules | board | dice column | panel
+ *   1220-1439 px  board | dice column | panel; rules under the board
+ *   1100-1219 px  board | panel; dice in a row under the board, rules below
+ *   below 1100    one column: board, dice in a row, panel, rules
  */
+.game-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 600px);
+  grid-template-areas: 'board' 'dice' 'panel' 'rules';
+  gap: 20px;
+  align-items: start;
+  justify-content: center;
+}
+
+.game-rules {
+  grid-area: rules;
+  min-width: 0;
+}
+
+.game-board {
+  grid-area: board;
+  min-width: 0;
+}
+
+.game-dice {
+  grid-area: dice;
+  min-width: 0;
+}
+
+.game-layout > .panel {
+  grid-area: panel;
+  min-width: 0;
+}
+
+.game-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.game-actions .actions > button {
+  flex: 1 1 0;
+}
+
+.dice h2 {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 @media (min-width: 1100px) {
   main:has(> .game) {
     max-width: 1440px;
+    padding-inline: 24px;
   }
 
-  .game .layout {
-    display: grid;
+  .game-layout {
     grid-template-columns: minmax(0, 600px) var(--game-panel-width);
     grid-template-areas:
       'board panel'
-      'rules rules';
-    justify-content: center;
-  }
-
-  .game .board-area {
-    grid-area: board;
-    width: 100%;
-  }
-
-  .game .panel {
-    grid-area: panel;
-  }
-
-  .game .rules-summary {
-    grid-area: rules;
-  }
-
-  /* Three dice fit the narrow panel. */
-  .game .die {
-    min-width: 52px;
+      'dice panel'
+      'rules panel';
+    grid-template-rows: auto auto 1fr;
   }
 }
 
-@media (min-width: 1280px) {
-  .game .layout {
-    grid-template-columns: minmax(200px, 1fr) minmax(0, 600px) var(--game-panel-width);
-    grid-template-areas: 'rules board panel';
+/* A dice column right of the board. */
+@media (min-width: 1220px) {
+  .game-layout {
+    grid-template-columns: minmax(0, 600px) 88px var(--game-panel-width);
+    grid-template-areas:
+      'board dice panel'
+      'rules rules panel';
+    grid-template-rows: auto 1fr;
+  }
+
+  .game-dice .dice ul {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .game-dice .die {
+    min-width: 0;
+  }
+
+  .game-dice .dice h2 {
+    text-align: center;
+  }
+}
+
+@media (min-width: 1440px) {
+  .game-layout {
+    grid-template-columns: minmax(200px, 1fr) minmax(0, 600px) 88px var(--game-panel-width);
+    grid-template-areas: 'rules board dice panel';
+    grid-template-rows: auto;
+  }
+}
+
+.label-short {
+  display: none;
+}
+
+.notice {
+  margin: 0;
+  font-weight: 500;
+}
+
+/* --- The game screen on a phone (decision 7): everything for a move fits 375 x 635 (L-168) --- */
+@media (max-width: 759px) {
+  main:has(> .game) {
+    padding: 8px;
+  }
+
+  .game-intro {
+    display: none;
+  }
+
+  .game > h1 {
+    margin-bottom: 6px;
+    font-size: 1.2rem;
+  }
+
+  .game-phone {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .game-phone .player-bar {
+    box-sizing: border-box;
+    height: 40px;
+    padding: 0 10px;
+    gap: 8px;
+  }
+
+  .game-phone .player-letter {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    font-size: 0.85rem;
+  }
+
+  .game-phone .player-meta {
+    display: none;
+  }
+
+  .game-phone .clock-time {
+    font-size: 1.35rem;
+  }
+
+  .game-strip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 60px;
+  }
+
+  .game-strip .dice {
+    flex: none;
+  }
+
+  /* The dice have an aria-label; no heading on a phone. */
+  .game-strip .dice h2 {
+    display: none;
+  }
+
+  .game-strip .dice ul {
+    gap: 6px;
+  }
+
+  .game-strip .die {
+    justify-content: center;
+    width: 52px;
+    min-width: 0;
+    height: 52px;
+    padding: 2px;
+    border-radius: 12px;
+    box-shadow: 2px 2px 0 var(--fg);
+    font-size: 1.5rem;
+  }
+
+  .game-strip .piece-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .game-strip .die-label {
+    margin-top: 2px;
+    font-size: 0.6rem;
+  }
+
+  .strip-text {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.82rem;
+    line-height: 1.25;
+  }
+
+  /* A long text is cut after two lines; the full hint is in its title and in the rules. */
+  .strip-text > p,
+  .strip-text .status > p {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .strip-text .move-hint {
+    padding: 4px 8px;
+    border-radius: 10px;
+    font-size: 0.78rem;
+  }
+
+  .strip-text .headline {
+    font-size: 0.9rem;
+  }
+
+  .strip-text .status > .counters {
+    display: none;
+  }
+
+  .label-long {
+    display: none;
+  }
+
+  .label-short {
+    display: inline;
+  }
+
+  .phone-actions {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .phone-actions .actions {
+    display: contents;
+  }
+
+  .phone-actions button {
+    min-height: 44px;
+    padding: 0 6px;
+    font-size: 0.85rem;
+  }
+
+  .rules-button {
+    position: relative;
+  }
+
+  .rules-button.flagged {
+    background: var(--highlight);
+  }
+
+  .rule-badge {
+    position: absolute;
+    top: -7px;
+    right: -3px;
+    display: grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    border-radius: var(--radius-pill);
+    background: var(--fg);
+    color: var(--panel);
+    font-size: 0.72rem;
+    font-weight: 700;
   }
 }

@@ -8,6 +8,7 @@ import { useAuth } from '../auth/context';
 import { Field, Form } from '../auth/forms';
 import { useAction } from '../auth/useAction';
 import { useScreenMetrics } from '../metrics/useScreenMetrics';
+import { AuthCard } from '../site/AuthCard';
 
 export function LoginPage() {
   const { t } = useTranslation();
@@ -27,8 +28,8 @@ export function LoginPage() {
     });
 
   return (
-    <section className="page narrow">
-      <h1>{t('auth.loginTitle')}</h1>
+    <AuthCard tab="login">
+      <h1 className="visually-hidden">{t('auth.loginTitle')}</h1>
       <Form onSubmit={submit} busy={busy} error={error} submitLabel={t('auth.loginSubmit')}>
         <Field label={t('auth.email')} name="email" type="email" value={email} onChange={setEmail} autoComplete="email" />
         <Field
@@ -45,12 +46,9 @@ export function LoginPage() {
           <Link to="/forgot-password">{t('auth.forgotLink')}</Link>
         </li>
         <li>
-          <Link to="/register">{t('auth.noAccountLink')}</Link>
-        </li>
-        <li>
           <Link to="/resend-verification">{t('auth.noLetterLink')}</Link>
         </li>
       </ul>
-    </section>
+    </AuthCard>
   );
 }

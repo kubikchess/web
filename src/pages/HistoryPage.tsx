@@ -95,22 +95,24 @@ export function HistoryPage() {
         </p>
       )}
       {entries.length > 0 && (
-        <table className="offers">
-          <thead>
-            <tr>
-              <th>{t('history.colDate')}</th>
-              <th>{t('history.colOpponent')}</th>
-              <th>{t('history.colColor')}</th>
-              <th>{t('history.colKind')}</th>
-              <th>{t('history.colResult')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {entries.map((e) => (
-              <HistoryRow key={e.game_id} entry={e} />
-            ))}
-          </tbody>
-        </table>
+        <div className="card table-card">
+          <table className="history-table">
+            <thead>
+              <tr>
+                <th>{t('history.colDate')}</th>
+                <th>{t('history.colOpponent')}</th>
+                <th>{t('history.colColor')}</th>
+                <th>{t('history.colKind')}</th>
+                <th>{t('history.colResult')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map((e) => (
+                <HistoryRow key={e.game_id} entry={e} />
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {next !== null && (
         <div className="actions">

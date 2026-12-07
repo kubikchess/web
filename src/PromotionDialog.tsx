@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 
 import type { ColorName } from './api';
 import type { Promotion } from './moves';
-import { glyph, PROMOTION_PIECES } from './pieces';
+import { PieceIcon } from './PieceIcon';
+import { PROMOTION_PIECES } from './pieces';
 
 interface PromotionDialogProps {
   color: ColorName;
@@ -25,7 +26,7 @@ export function PromotionDialog({ color, choices, onChoose, onCancel }: Promotio
             onClick={() => onChoose(choice)}
             aria-label={t(`piece.${PROMOTION_PIECES[choice]}`)}
           >
-            {glyph(color, PROMOTION_PIECES[choice])}
+            <PieceIcon color={color} piece={PROMOTION_PIECES[choice]} />
           </button>
         ))}
       </div>

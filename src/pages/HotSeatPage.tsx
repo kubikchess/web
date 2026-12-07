@@ -7,7 +7,11 @@ import { api, type GameState } from '../api';
 import { ApiError } from '../http';
 import { Board } from '../Board';
 import { DicePanel } from '../DicePanel';
+import { GameLayout } from '../game/GameLayout';
 import { GameRecord } from '../game/GameRecord';
+import { PlayerBar } from '../game/PlayerBar';
+import { ruleBadge } from '../game/phone';
+import { noCaptureCounter } from '../game/players';
 import { MoveHint } from '../game/MoveHint';
 import { useBoardHints } from '../game/useMoveHints';
 import { boardFen, lastMoveKeys, type Promotion, promotionChoices, toDests, toUci } from '../moves';
@@ -132,63 +136,72 @@ export function HotSeatPage() {
   return (
     <section className="page game">
       <h1>{t('title')}</h1>
-      <div className="layout">
-        <div className="board-area">
-          {game && (
-            <Board
-              fen={boardFen(game.fen)}
-              turn={game.turn}
-              dests={dests}
-              lastMove={lastMove}
-              interactive={interactive}
-              onMove={onMove}
-              resync={resync}
-              blocked={hints.blocked}
-              onSelect={interactive ? hints.onSelect : undefined}
-              arrows={hints.arrows}
-            />
-          )}
-          <MoveHint hint={hints.hint} />
-          {game && promotion && (
-            <PromotionDialog
-              color={game.turn}
-              choices={promotion.choices}
-              onChoose={(piece) => {
-                setPromotion(null);
-                sendMove(promotion.from, promotion.to, piece);
-              }}
-              onCancel={() => {
-                setPromotion(null);
-                setResync((n) => n + 1); // put the pawn back from the server position
-              }}
-            />
-          )}
-        </div>
-        <aside className="panel">
-          {game && <Status game={game} />}
-          <DicePanel dice={game?.dice ?? null} />
+      <GameLayout
+        rules={<RulesSummary highlight={hints.hint?.rule} />}
+        board={
+          <div className="board-area">
+            {game && (
+              <Board
+                fen={boardFen(game.fen)}
+                turn={game.turn}
+                dests={dests}
+                lastMove={lastMove}
+                interactive={interactive}
+                onMove={onMove}
+                resync={resync}
+                blocked={hints.blocked}
+                onSelect={interactive ? hints.onSelect : undefined}
+                arrows={hints.arrows}
+              />
+            )}
+            {game && promotion && (
+              <PromotionDialog
+                color={game.turn}
+                choices={promotion.choices}
+                onChoose={(piece) => {
+                  setPromotion(null);
+                  sendMove(promotion.from, promotion.to, piece);
+                }}
+                onCancel={() => {
+                  setPromotion(null);
+                  setResync((n) => n + 1); // put the pawn back from the server position
+                }}
+              />
+            )}
+          </div>
+        }
+        hint={hints.hint && <MoveHint hint={hints.hint} />}
+        dice={<DicePanel dice={game?.dice ?? null} />}
+        top={<PlayerBar color="black" name={t('side.black')} running={game?.turn === 'black' && !game.result} />}
+        status={game && <Status game={game} />}
+        record={<GameRecord record={game?.record ?? []} />}
+        bottom={<PlayerBar color="white" name={t('side.white')} running={game?.turn === 'white' && !game.result} />}
+        notice={
+          game?.dice?.skipped ? (
+            <p className="notice" data-testid="skipped">
+              {t('status.skipped', { side: t(`side.${game.dice.color}`) })}
+            </p>
+          ) : null
+        }
+        buttons={
           <div className="actions">
-            <button
-              type="button"
-              onClick={roll}
-              disabled={busy || game?.phase !== 'roll'}
-              data-testid="roll"
-            >
+            <button type="button" onClick={roll} disabled={busy || game?.phase !== 'roll'} data-testid="roll">
               {t('action.roll')}
             </button>
             <button type="button" className="secondary" onClick={newGame} disabled={busy}>
               {t('action.newGame')}
             </button>
           </div>
-          {error && (
+        }
+        error={
+          error && (
             <p className="error" role="alert">
               {error}
             </p>
-          )}
-          <GameRecord record={game?.record ?? []} />
-        </aside>
-        <RulesSummary highlight={hints.hint?.rule} />
-      </div>
+          )
+        }
+        ruleBadge={ruleBadge(hints.hint?.rule)}
+      />
     </section>
   );
 }
@@ -212,11 +225,8 @@ function Status({ game }: { game: GameState }) {
       <p className="headline" data-testid="status">
         {headline}
       </p>
-      {game.dice?.skipped && (
-        <p data-testid="skipped">{t('status.skipped', { side: t(`side.${game.dice.color}`) })}</p>
-      )}
       <p className="counters">
-        {t('status.noCapture', { count: game.no_capture_moves })}
+        {t('game.noCapture', noCaptureCounter(game.fen))}
         {game.skipped_rounds > 0 && ` · ${t('status.skippedRounds', { count: game.skipped_rounds })}`}
       </p>
     </section>

@@ -27,6 +27,7 @@ export function AboutPage() {
         </a>
         {t('about.licenseAfter')}
       </p>
+      <p data-testid="about-images">{t('about.images')}</p>
     </article>
   );
 }

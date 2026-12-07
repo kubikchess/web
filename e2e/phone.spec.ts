@@ -76,24 +76,39 @@ test('L-051: the lobby fits a phone screen', { tag: '@phone' }, async ({ page })
 });
 
 // rules-help, scenario «Шапка на телефоне»: the longest header — a signed-in player (NFR-15).
-test('the header of a signed-in player with the rules link fits a phone', { tag: '@phone' }, async ({ page }) => {
-  await verifiedPlayer(page);
+test('L-175: the header menu of a signed-in player on a phone, with the rules link', { tag: '@phone' }, async ({ page }) => {
+  const nickname = await verifiedPlayer(page);
   await page.goto('/');
   const header = page.locator('.site-header');
+  const nav = page.getByTestId('site-nav');
+  // Closed: only the logo and the menu button.
+  await expect(header.getByTestId('brand')).toBeVisible();
+  await expect(nav).toBeHidden();
+  expect(await fitsWidth(page)).toBe(true);
+
+  await page.getByTestId('menu-button').click();
+  await expect(page.getByTestId('menu-button')).toHaveAttribute('aria-expanded', 'true');
   for (const item of [
-    header.getByTestId('nav-rules'),
-    header.getByRole('link', { name: 'История' }),
-    header.getByTestId('participant-name'),
-    header.getByRole('button', { name: 'Выйти' }),
+    nav.getByRole('link', { name: 'Играть' }),
+    nav.getByTestId('nav-rules'),
+    nav.getByRole('link', { name: 'История' }),
+    nav.getByRole('link', { name: 'Об игре' }),
+    nav.getByTestId('participant-name'),
+    nav.getByRole('button', { name: 'Выйти' }),
   ]) {
     await expect(item).toBeVisible();
     await inWidth(page, item);
   }
+  await expect(nav.getByTestId('participant-name')).toHaveText(nickname);
   expect(await fitsWidth(page)).toBe(true);
 
-  // The rules page itself fits too.
-  await header.getByTestId('nav-rules').click();
+  // Escape closes the menu; a chosen item opens its page and closes the menu.
+  await page.keyboard.press('Escape');
+  await expect(nav).toBeHidden();
+  await page.getByTestId('menu-button').click();
+  await nav.getByTestId('nav-rules').click();
   await expect(page.getByTestId('rules-page')).toBeVisible();
+  await expect(nav).toBeHidden();
   expect(await fitsWidth(page)).toBe(true);
 });
 
@@ -112,7 +127,7 @@ test('L-052: a game on a phone fits the screen and takes a move by tap', { tag: 
 
   await inWidth(page, page.getByTestId('board'));
   await expect(page.getByTestId('die').first()).toBeVisible();
-  await inWidth(page, page.locator('aside.panel'));
+  for (const id of ['clock-black', 'clock-white', 'open-record', 'resign']) await inWidth(page, page.getByTestId(id));
   expect(await fitsWidth(page)).toBe(true);
 
   await tapMove(page, seen.allowed);
@@ -126,5 +141,133 @@ test('L-052: a game on a phone fits the screen and takes a move by tap', { tag: 
     await expect(page.getByTestId(id)).toBeVisible();
     await inWidth(page, page.getByTestId(id));
   }
+  expect(await fitsWidth(page)).toBe(true);
+});
+
+/** A guest plays white against the computer on the phone and waits for an own round with moves. */
+async function ownBotRound(page: Page) {
+  const seen = watch(page);
+  await asGuest(page);
+  await page.getByTestId('bot-color-white').click();
+  await page.getByTestId('bot-tile-3+3').click();
+  await expect(page.getByTestId('opponent-name')).toHaveText('Компьютер');
+  await expect.poll(() => seen.color === 'white' && seen.allowed.length > 0 && seen.ownMoves === 0, {
+    timeout: ROUND_TIMEOUT_MS,
+  }).toBe(true);
+  return seen;
+}
+
+test.describe('375 x 635 (iPhone 11 Pro in Safari with the browser bar)', () => {
+  test.use({ viewport: { width: 375, height: 635 } });
+
+  test('L-168: everything for a move fits without scrolling', { tag: '@phone' }, async ({ page }) => {
+    const seen = await ownBotRound(page);
+    expect(await page.evaluate<number>('window.scrollY')).toBe(0);
+    const height = 635;
+    const items = [
+      page.getByTestId('clock-black'),
+      page.getByTestId('board'),
+      page.getByTestId('die').nth(0),
+      page.getByTestId('die').nth(1),
+      page.getByTestId('die').nth(2),
+      page.getByTestId('clock-white'),
+      page.getByTestId('open-record'),
+      page.getByTestId('open-rules'),
+      page.getByTestId('offer-draw'),
+      page.getByTestId('resign'),
+    ];
+    for (const item of items) {
+      await expect(item).toBeVisible();
+      const found = await item.boundingBox();
+      if (!found) throw new Error('no box');
+      expect(found.y).toBeGreaterThanOrEqual(0);
+      expect(found.y + found.height).toBeLessThanOrEqual(height);
+      await inWidth(page, item);
+    }
+    await expect(page.getByTestId('offer-draw')).toHaveAccessibleName('Ничья');
+    expect(await fitsWidth(page)).toBe(true);
+
+    // The move by tap.
+    await tapMove(page, seen.allowed);
+    await expect.poll(() => seen.ownMoves).toBe(1);
+  });
+});
+
+test('L-180: the phone game screen top to bottom, «Ничья» in the computer round, the row after the end', { tag: '@phone' }, async ({ page }) => {
+  const seen = await ownBotRound(page);
+  // No «Вы играете…» line and no dice heading: colour and opponent are in the bars.
+  await expect(page.locator('.game-intro')).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Кубики белых' })).toBeHidden();
+  const order = [
+    page.getByTestId('clock-black'),
+    page.getByTestId('board'),
+    page.getByTestId('die').first(),
+    page.getByTestId('clock-white'),
+    page.getByTestId('open-record'),
+  ];
+  let bottom = 0;
+  for (const item of order) {
+    const found = await item.boundingBox();
+    if (!found) throw new Error('no box');
+    expect(found.y).toBeGreaterThanOrEqual(bottom - 1);
+    bottom = found.y + found.height;
+  }
+  await expect(page.getByTestId('clock-black')).toContainText('Компьютер');
+  // The dice in a row.
+  const first = await page.getByTestId('die').nth(0).boundingBox();
+  const second = await page.getByTestId('die').nth(1).boundingBox();
+  if (!first || !second) throw new Error('no box');
+  expect(second.y).toBeCloseTo(first.y, 0);
+  expect(second.x).toBeGreaterThanOrEqual(first.x + first.width);
+  // The row: «Журнал», «Правила», «Ничья», «Сдаться» on one line.
+  const row = [page.getByTestId('open-record'), page.getByTestId('open-rules'), page.getByTestId('offer-draw'), page.getByTestId('resign')];
+  const names = ['Журнал', 'Правила', 'Ничья', 'Сдаться'];
+  let right = 0;
+  for (const [index, item] of row.entries()) {
+    await expect(item).toHaveAccessibleName(names[index]);
+    const found = await item.boundingBox();
+    if (!found) throw new Error('no box');
+    expect(found.x).toBeGreaterThanOrEqual(right);
+    right = found.x + found.width;
+  }
+
+  // The computer's round: «Ничья» is inactive. Its round may be skipped (no moves) and is
+  // short, so play own rounds until its clock is seen running together with the inactive button.
+  await expect(page.getByTestId('offer-draw')).toBeEnabled();
+  // Own round by the own clock: after a skip the strip shows the notice instead of the state.
+  const ownRunning = async () => (await page.getByTestId('clock-white').getAttribute('data-running')) === 'true';
+  const computerRound = async () =>
+    (await page.getByTestId('clock-black').getAttribute('data-running')) === 'true' &&
+    (await page.getByTestId('offer-draw').isDisabled());
+  let seenComputer = false;
+  for (let round = 0; round < 5 && !seenComputer; round++) {
+    while (seen.allowed.length > 0 && (await ownRunning())) {
+      const before = seen.ownMoves;
+      await tapMove(page, seen.allowed);
+      await expect.poll(() => seen.ownMoves).toBe(before + 1);
+    }
+    await expect
+      .poll(async () => (await computerRound()) || ((await ownRunning()) && seen.allowed.length > 0), {
+        timeout: ROUND_TIMEOUT_MS,
+        intervals: [50],
+      })
+      .toBe(true);
+    seenComputer = await computerRound();
+  }
+  expect(seenComputer).toBe(true);
+
+  // After the end: a new game and «В лобби» in the row.
+  await page.getByTestId('resign').tap();
+  await page.getByTestId('resign-confirm').tap();
+  const rematch = page.getByTestId('rematch');
+  const leave = page.getByTestId('leave-game');
+  await expect(rematch).toBeVisible();
+  await expect(leave).toHaveText('В лобби');
+  const rematchBox = await rematch.boundingBox();
+  const leaveBox = await leave.boundingBox();
+  const recordBox = await page.getByTestId('open-record').boundingBox();
+  if (!rematchBox || !leaveBox || !recordBox) throw new Error('no box');
+  expect(rematchBox.y).toBeCloseTo(recordBox.y, 0);
+  expect(leaveBox.y).toBeCloseTo(recordBox.y, 0);
   expect(await fitsWidth(page)).toBe(true);
 });

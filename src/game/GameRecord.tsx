@@ -3,6 +3,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { summaryOpenAtStart } from '../rules/summary';
+import { useInSheet } from './sheet';
 import { formatFaces, formatMove, type RecordRow, recordRows, type RoundRecord } from './record';
 
 /** The game record (GS-09): open on a wide screen, collapsed on a phone, like the short rules. */
@@ -11,22 +12,26 @@ export function GameRecord({ record }: { record: RoundRecord[] }) {
   const [open, setOpen] = useState(() =>
     summaryOpenAtStart(typeof window.matchMedia === 'function' ? (query) => window.matchMedia(query) : undefined),
   );
+  const inSheet = useInSheet();
+  const shown = inSheet || open;
   const scroller = useRef<HTMLDivElement>(null);
   const entries = record.reduce((count, round) => count + round.moves.length + 1, 0);
 
   // Keep the latest row in sight as the game goes on.
   useEffect(() => {
     const box = scroller.current;
-    if (open && box) box.scrollTop = box.scrollHeight;
-  }, [open, entries]);
+    if (shown && box) box.scrollTop = box.scrollHeight;
+  }, [shown, entries]);
 
   const rows = recordRows(record);
   return (
     <details
-      className="game-record"
+      className={inSheet ? 'game-record in-sheet' : 'game-record'}
       data-testid="game-record"
-      open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
+      open={shown}
+      onToggle={(event) => {
+        if (!inSheet) setOpen(event.currentTarget.open);
+      }}
     >
       <summary>{t('record.title')}</summary>
       {rows.length === 0 ? (

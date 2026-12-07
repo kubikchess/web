@@ -67,6 +67,8 @@ async function fitsWidth(page: Page): Promise<boolean> {
 }
 
 test('L-080: the short rules are open left of the board on a wide screen and link to the full rules', async ({ page }) => {
+  // From 1440 px the rules stand left of the board (L-178); narrower they go under it.
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await guestBotGame(page);
   const summary = page.getByTestId('rules-summary');
   await expect(summary).toHaveAttribute('open', '');
@@ -77,7 +79,7 @@ test('L-080: the short rules are open left of the board on a wide screen and lin
     await expect(items.nth(index)).toBeVisible();
   }
   await expect(summary).toContainText('48 ходов подряд без взятий');
-  // A column to the left of the board (1280 px wide screen); the board stays large.
+  // A column to the left of the board; the board stays large.
   const summaryBox = await summary.boundingBox();
   const boardBox = await page.getByTestId('board').boundingBox();
   if (!summaryBox || !boardBox) throw new Error('no box');
@@ -98,21 +100,27 @@ test('L-080: the short rules are open left of the board on a wide screen and lin
   await expect(page.getByTestId('opponent-name')).toBeVisible();
 });
 
-test('L-081: the short rules are collapsed below the panel on a phone and open by tap', { tag: '@phone' }, async ({ page }) => {
+test('L-081: the short rules open over the screen on a phone and the board stays', { tag: '@phone' }, async ({ page }) => {
   await guestBotGame(page);
-  const summary = page.getByTestId('rules-summary');
-  await expect(summary).not.toHaveAttribute('open', /.*/);
-  await expect(summary.locator('li[data-rule]').first()).toBeHidden();
+  // Not on the screen: the board and the dice as without the block.
+  await expect(page.getByTestId('rules-summary')).toHaveCount(0);
+  await expect(page.getByTestId('die').first()).toBeVisible();
   expect(await fitsWidth(page)).toBe(true);
-  // Below the panel: the board and the dice stay where they were.
-  const summaryBox = await summary.boundingBox();
-  const panelBox = await page.locator('aside.panel').boundingBox();
-  if (!summaryBox || !panelBox) throw new Error('no box');
-  expect(summaryBox.y).toBeGreaterThanOrEqual(panelBox.y + panelBox.height);
+  const before = await page.getByTestId('board').boundingBox();
 
-  await summary.locator('summary').tap();
-  const items = summary.locator('li[data-rule]');
+  await page.getByTestId('open-rules').tap();
+
+  const sheet = page.getByTestId('rules-sheet');
+  await expect(sheet).toBeVisible();
+  const items = sheet.getByTestId('rules-summary').locator('li[data-rule]');
   await expect(items).toHaveCount(SUMMARY_IDS.length);
+  // Visible in the layer; the lower ones by its own scroll.
   for (const index of SUMMARY_IDS.keys()) await expect(items.nth(index)).toBeVisible();
+  await expect(sheet.getByRole('link', { name: 'Полные правила' })).toHaveAttribute('target', '_blank');
+  expect(await page.getByTestId('board').boundingBox()).toEqual(before);
   expect(await fitsWidth(page)).toBe(true);
+
+  await sheet.getByRole('button', { name: 'Закрыть' }).tap();
+  await expect(sheet).toBeHidden();
+  expect(await page.getByTestId('board').boundingBox()).toEqual(before);
 });

@@ -120,5 +120,6 @@ test('ACC-03, ACC-13: reset the password from the letter', async ({ page, browse
 test('L-053: the site shows the name KubikChess', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle('KubikChess — шахматы с кубиками');
-  await expect(page.getByTestId('brand')).toHaveText('KubikChess');
+  // The header shows the logo; its text alternative is the name (L-169).
+  await expect(page.getByTestId('brand').getByRole('img', { name: 'KubikChess' })).toBeVisible();
 });

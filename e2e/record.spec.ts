@@ -43,24 +43,33 @@ test('L-087, L-089: the round of the computer is in the record and stays after a
   await expect(again.getByTestId('record-moves-white')).toHaveText(whiteMoves);
 });
 
-test('L-090: the record is collapsed below the board on a phone and opens by tap', { tag: '@phone' }, async ({ page }) => {
+test('L-090: the record opens over the screen on a phone and the board stays', { tag: '@phone' }, async ({ page }) => {
   await guestBotGame(page);
-  const record = page.getByTestId('game-record');
-  await expect(record).not.toHaveAttribute('open', /.*/);
-  await expect(record.locator('table')).toBeHidden();
+  // Not on the screen: the board, the dice and the buttons as without it.
+  await expect(page.getByTestId('game-record')).toHaveCount(0);
+  await expect(page.getByTestId('die').first()).toBeVisible();
   expect(await fitsWidth(page)).toBe(true);
-  // Below the board and the dice: they stay where they were.
-  const recordBox = await record.boundingBox();
-  const boardBox = await page.getByTestId('board').boundingBox();
-  const diceBox = await page.getByTestId('die').first().boundingBox();
-  if (!recordBox || !boardBox || !diceBox) throw new Error('no box');
-  expect(recordBox.y).toBeGreaterThanOrEqual(boardBox.y + boardBox.height);
-  expect(recordBox.y).toBeGreaterThanOrEqual(diceBox.y + diceBox.height);
+  const before = await page.getByTestId('board').boundingBox();
 
-  await record.locator('summary').tap();
+  await page.getByTestId('open-record').tap();
 
-  await expect(record.getByTestId('record-faces-white').first()).toHaveText(FACES);
+  const sheet = page.getByTestId('record-sheet');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: 'Журнал партии' })).toBeFocused();
+  await expect(sheet.getByTestId('record-faces-white').first()).toHaveText(FACES);
+  expect(await page.getByTestId('board').boundingBox()).toEqual(before);
   expect(await fitsWidth(page)).toBe(true);
+
+  await sheet.getByRole('button', { name: 'Закрыть' }).tap();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByTestId('game-record')).toHaveCount(0);
+  expect(await page.getByTestId('board').boundingBox()).toEqual(before);
+
+  // Escape closes it too.
+  await page.getByTestId('open-record').tap();
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
 });
 
 /** A record of 12 rows, each with the longest moves of a round (L-098); stubbed hot-seat. */
